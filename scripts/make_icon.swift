@@ -3,7 +3,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// Renders the app icon: a microphone in an ember ring, with a sound wave, on warm paper.
+// Renders the LahLah Voice icon in the LahLah family style (same paper, white disc and ember ring
+// as LahLah Video, Drama, Plan and PDF): a microphone in the ring, centred.
 // Usage: swift scripts/make_icon.swift <output.png> [--rounded]
 // App Store icons must be opaque and square. The macOS icon gets its own rounded shape.
 
@@ -49,12 +50,12 @@ if rounded {
     context.translateBy(x: -side / 2, y: -side / 2)
 }
 
-let ringCentre = CGPoint(x: 322, y: 512)
-let ringRadius: CGFloat = 222
+let ringCentre = CGPoint(x: 512, y: 512)
+let ringRadius: CGFloat = 340
 
 // The white disc, with a soft shadow.
 context.saveGState()
-context.setShadow(offset: CGSize(width: 0, height: -14), blur: 40, color: color(0, 0, 0, 0.2))
+context.setShadow(offset: CGSize(width: 0, height: -20), blur: 56, color: color(0, 0, 0, 0.2))
 context.setFillColor(color(1, 1, 1))
 context.addArc(center: ringCentre, radius: ringRadius, startAngle: 0, endAngle: .pi * 2, clockwise: false)
 context.fillPath()
@@ -62,35 +63,26 @@ context.restoreGState()
 
 // The ember ring.
 context.setStrokeColor(ember)
-context.setLineWidth(34)
-context.addArc(center: ringCentre, radius: ringRadius - 17, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+context.setLineWidth(52)
+context.addArc(center: ringCentre, radius: ringRadius - 26, startAngle: 0, endAngle: .pi * 2, clockwise: false)
 context.strokePath()
 
-// The microphone.
+// The microphone: a solid capsule in an open cradle, on a stem and a foot, centred.
+context.setFillColor(ink)
 context.setStrokeColor(ink)
-context.setLineWidth(30)
+context.setLineWidth(40)
 context.setLineCap(.round)
-let capsule = CGRect(x: ringCentre.x - 50, y: ringCentre.y - 28, width: 100, height: 168)
-context.addPath(CGPath(roundedRect: capsule, cornerWidth: 50, cornerHeight: 50, transform: nil))
+let capsule = CGRect(x: ringCentre.x - 70, y: ringCentre.y - 54, width: 140, height: 254)
+context.addPath(CGPath(roundedRect: capsule, cornerWidth: 70, cornerHeight: 70, transform: nil))
+context.fillPath()
+let cradleCentre = CGPoint(x: ringCentre.x, y: ringCentre.y + 14)
+context.addArc(center: cradleCentre, radius: 128, startAngle: 0, endAngle: .pi, clockwise: true)
 context.strokePath()
-let cradleCentre = CGPoint(x: ringCentre.x, y: ringCentre.y + 16)
-context.addArc(center: cradleCentre, radius: 92, startAngle: 0, endAngle: .pi, clockwise: true)
+context.move(to: CGPoint(x: ringCentre.x, y: cradleCentre.y - 128))
+context.addLine(to: CGPoint(x: ringCentre.x, y: ringCentre.y - 180))
+context.move(to: CGPoint(x: ringCentre.x - 72, y: ringCentre.y - 180))
+context.addLine(to: CGPoint(x: ringCentre.x + 72, y: ringCentre.y - 180))
 context.strokePath()
-context.move(to: CGPoint(x: ringCentre.x, y: cradleCentre.y - 92))
-context.addLine(to: CGPoint(x: ringCentre.x, y: cradleCentre.y - 148))
-context.strokePath()
-
-// The sound wave. Few, thick bars so it still reads at Dock size.
-let heights: [CGFloat] = [250, 500, 340, 190]
-let barWidth: CGFloat = 60
-let gap: CGFloat = 36
-for (index, height) in heights.enumerated() {
-    let x = 588 + CGFloat(index) * (barWidth + gap)
-    let rect = CGRect(x: x, y: 512 - height / 2, width: barWidth, height: height)
-    context.setFillColor(index == 2 ? ember : ink)
-    context.addPath(CGPath(roundedRect: rect, cornerWidth: barWidth / 2, cornerHeight: barWidth / 2, transform: nil))
-    context.fillPath()
-}
 
 let image = context.makeImage()!
 let destination = CGImageDestinationCreateWithURL(output as CFURL, UTType.png.identifier as CFString, 1, nil)!

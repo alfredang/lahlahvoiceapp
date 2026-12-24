@@ -1,0 +1,78 @@
+{
+  "name": "lahlah-voice",
+  "productName": "LahLah Voice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LahLah Voice for Windows: speak in any app and get finished text. Speech recognition runs on your PC.",
+  "author": "Tertiary Infotech Academy Pte Ltd",
+  "license": "UNLICENSED",
+  "homepage": "https://alfredang.github.io/lahlahvoiceapp/",
+  "main": "app-dist/main.mjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "e2e": "node tests/e2e.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "dist:win": "npm run build && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "com.tertiaryinfotech.lahlahvoice.windows",
+    "productName": "LahLah Voice",
+    "executableName": "LahLah Voice",
+    "copyright": "Copyright © 2026 Tertiary Infotech Academy Pte Ltd",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "dist/**",
+      "app-dist/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "app-dist/*.node"
+    ],
+    "npmRebuild": false,
+    "publish": null,
+    "win": {
+      "icon": "resources/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "LahLah-Voice-windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LahLah Voice",
+      "uninstallDisplayName": "LahLah Voice",
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false
+    }
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

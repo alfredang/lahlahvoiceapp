@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>LahLah Voice</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; style-src 'self'; img-src 'self'">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<nav aria-label="Main">
+  <div class="brand"><img src="icon.png" alt="" width="34" height="34"><span>LahLah Voice</span></div>
+  <button data-page="home">Dictate</button>
+  <button data-page="dictionary">Dictionary</button>
+  <button data-page="settings">Settings</button>
+  <button data-page="about">About</button>
+</nav>
+<main id="page"></main>
+<script type="module" src="app.js"></script>
+</body></html>

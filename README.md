@@ -14,11 +14,14 @@ with an optional open model (Qwen3.5 through MLX) as the primary model or the fa
 | Edit by voice | Option+2 on selected text | Not available |
 | Models | Apple Intelligence, Qwen3.5 2B, 4B or 9B; primary + fallback | Apple Intelligence, Qwen3.5 2B; primary + fallback |
 | Style | Automatic per app category | Chosen on the keyboard |
-| Distribution | Notarized DMG (Developer ID) | App Store |
+| Distribution | DMG on the [releases page](https://github.com/alfredang/lahlahvoiceapp/releases/latest) | App Store |
+
+There is also a [Windows app](#windows-app) in `windows/`, and an Android app on
+[Google Play](https://play.google.com/store/apps/details?id=sg.com.tertiarycourses.lahlahvoice).
 
 Website: <https://alfredang.github.io/lahlahvoiceapp/>
 
-The Android app (voice keyboard, Gemini Nano) lives in its own repo:
+The Android code (voice keyboard, Gemini Nano) lives in its own repo:
 [lahlahvoiceapp_android](https://github.com/alfredang/lahlahvoiceapp_android).
 
 ## Mac features
@@ -42,6 +45,9 @@ The Android app (voice keyboard, Gemini Nano) lives in its own repo:
 - **Wiki LLM and Planner:** their agent panels have a mic button that starts and stops hands-free
   dictation into the agent's terminal. It works over a local notification (`RemoteControl`) that's
   only accepted while one of those two apps is in front.
+- **Several languages at once:** choose a main language and up to two more, such as English and
+  Mandarin. Each dictation is written in the language you spoke, with no switching. In Singapore
+  and Malaysia, Mandarin is suggested alongside English.
 - **Optional settings:** start and stop sounds, muting speakers while dictating, a "press enter" voice
   command, and spelling names from the text box you're writing in.
 
@@ -58,12 +64,35 @@ The Android app (voice keyboard, Gemini Nano) lives in its own repo:
 While Fn is a LahLah hotkey, its 🌐 press is kept from the app in front, so it never opens Emoji &
 Symbols over the listening pill.
 
+## Windows app
+
+Hold Alt+1 and speak, or tap it to start and stop, and the finished text is typed into the program
+you're using. Alt+3 pastes the last dictation and Esc cancels. It has a dictionary, history and two
+writing styles. It's an Electron app: Whisper (`onnx-community/whisper-base`, about 80 MB, downloaded
+once) hears the speech on the PC, then the same kind of cleanup rules remove fillers and follow corrections.
+
+```bash
+cd windows && npm ci
+npm test                                       # Cleanup rules and pipeline
+npm start                                      # Run it, also works on a Mac
+npm run e2e                                    # Drive the real app with a recording
+npm run dist:win                               # release/LahLah-Voice-windows.exe
+```
+
+The `Windows app` GitHub workflow installs the EXE on a real Windows machine and dictates into another
+program. Limits: no AI rewriting, one language at a time, it can't type into programs running as
+administrator, it doesn't detect password fields, and the installer isn't code-signed.
+
 ## How it works
 
 ```
 Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation Models → your dictionary → text
 ```
 
+- **Language** (`SpeechEngine`): Apple's recognisers can't tell which language is being spoken, so
+  one recogniser per chosen language hears the same audio, and the transcript they're most
+  confident in wins. A Chinese recogniser that wrote mostly Latin letters gives way to the others.
+  Test it with `swift run novavoice-eval --file a.aiff --languages en-SG,zh-CN`.
 - **Rules** (`TranscriptCleaner`) always run. They handle fillers, stutters, spoken corrections, lists
   and punctuation.
 - **Apple Intelligence** (`AppleIntelligenceEditor`) then recovers intent and adjusts tone. Its output
@@ -98,6 +127,7 @@ Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation 
 | `Apps/iOS` | iPhone app and voice session |
 | `Apps/Shared` | Brand styling and screens used by both apps |
 | `Extensions/Keyboard`, `Extensions/Widgets` | Keyboard, Control Center button, Live Activity |
+| `windows` | Windows app (Electron, TypeScript) |
 | `AppStore` | Listing text and screenshots |
 | `docs` | Website and support page, published to GitHub Pages |
 | `scripts` | Icon, Mac packaging, provisioning profiles, App Store listing |
@@ -115,6 +145,9 @@ xcodegen generate
 (cd Packages/NovaVoiceCore && swift test)      # Rule, hotkey and pipeline tests
 scripts/package_mac.sh                         # Signed, notarized dist/LahLahVoice.dmg
 ```
+
+`package_mac.sh` needs a working Developer ID certificate. Until there is one, the released DMG is not
+notarized: macOS blocks it the first time, and System Settings › Privacy & Security › Open Anyway lets it run.
 
 Measure intent handling, using Apple Intelligence if it's turned on:
 
@@ -144,8 +177,11 @@ the Mac's Apple Intelligence setting is off. Test the full keyboard flow on a re
 
 ## Known limits
 
-- One recognition language at a time. Sentences that mix languages aren't handled well, because
-  Apple's recogniser works per language.
+- Each dictation is written in one language. English words inside Mandarin speech are kept, but
+  Apple's Mandarin recogniser sometimes mishears them. Every extra language adds a recogniser, so
+  three is the limit.
+- Very short phrases (one or two words) can be heard in the wrong language. The main language
+  wins close calls.
 - Note taking records the microphone only. It doesn't capture system audio from calls.
 - Understanding intent needs Apple Intelligence (iPhone 15 Pro or later, or an Apple silicon Mac).
   Other devices get the rule-based cleanup, which is English-focused.

@@ -1,0 +1,50 @@
+name: Windows app
+
+# Builds the Windows installer, installs it and dictates into another program on a real Windows machine.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:win
+      - name: Install it the way a person would
+        run: |
+          Start-Process release/LahLah-Voice-windows.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\lahlah-voice\LahLah Voice.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 2; exit 1 }
+          "APP_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Dictate with the installed app
+        env:
+          SHOTS: ${{ github.workspace }}/shots
+        run: node tests/e2e.mjs "$env:APP_EXE"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LahLah-Voice-windows
+          path: windows/release/LahLah-Voice-windows.exe
+          if-no-files-found: error
