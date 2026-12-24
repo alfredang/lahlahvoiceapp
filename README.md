@@ -143,11 +143,11 @@ Requires Xcode 27 and XcodeGen. Apps target macOS 26 and iOS 26.
 cp .env.example .env                           # Fill in, for the release scripts only
 xcodegen generate
 (cd Packages/NovaVoiceCore && swift test)      # Rule, hotkey and pipeline tests
-scripts/package_mac.sh                         # Signed, notarized dist/LahLahVoice.dmg
+scripts/package_mac.sh                         # Signed, notarized dist/LahLah-Voice-mac.dmg
 ```
 
-`package_mac.sh` needs a working Developer ID certificate. Until there is one, the released DMG is not
-notarized: macOS blocks it the first time, and System Settings › Privacy & Security › Open Anyway lets it run.
+`package_mac.sh` signs with the team's Developer ID certificate, picked by its SHA-1 (`MAC_SIGN_ID` overrides
+it), and stops if Apple doesn't notarize the DMG.
 
 Measure intent handling, using Apple Intelligence if it's turned on:
 

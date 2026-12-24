@@ -51,7 +51,7 @@ if rounded {
 }
 
 let ringCentre = CGPoint(x: 512, y: 512)
-let ringRadius: CGFloat = 340
+let ringRadius: CGFloat = 390
 
 // The white disc, with a soft shadow.
 context.saveGState()
@@ -67,21 +67,22 @@ context.setLineWidth(52)
 context.addArc(center: ringCentre, radius: ringRadius - 26, startAngle: 0, endAngle: .pi * 2, clockwise: false)
 context.strokePath()
 
-// The microphone: a solid capsule in an open cradle, on a stem and a foot, centred.
-context.setFillColor(ink)
-context.setStrokeColor(ink)
-context.setLineWidth(40)
-context.setLineCap(.round)
-let capsule = CGRect(x: ringCentre.x - 70, y: ringCentre.y - 54, width: 140, height: 254)
-context.addPath(CGPath(roundedRect: capsule, cornerWidth: 70, cornerHeight: 70, transform: nil))
+// The microphone, centred: an ember capsule in an ink cradle, on a stem and a foot. The ember and ink
+// pairing is the one LahLah Plan and PDF use.
+context.setFillColor(ember)
+let capsule = CGRect(x: ringCentre.x - 84, y: ringCentre.y - 66, width: 168, height: 300)
+context.addPath(CGPath(roundedRect: capsule, cornerWidth: 84, cornerHeight: 84, transform: nil))
 context.fillPath()
+context.setStrokeColor(ink)
+context.setLineWidth(44)
+context.setLineCap(.round)
 let cradleCentre = CGPoint(x: ringCentre.x, y: ringCentre.y + 14)
-context.addArc(center: cradleCentre, radius: 128, startAngle: 0, endAngle: .pi, clockwise: true)
+context.addArc(center: cradleCentre, radius: 152, startAngle: 0, endAngle: .pi, clockwise: true)
 context.strokePath()
-context.move(to: CGPoint(x: ringCentre.x, y: cradleCentre.y - 128))
-context.addLine(to: CGPoint(x: ringCentre.x, y: ringCentre.y - 180))
-context.move(to: CGPoint(x: ringCentre.x - 72, y: ringCentre.y - 180))
-context.addLine(to: CGPoint(x: ringCentre.x + 72, y: ringCentre.y - 180))
+context.move(to: CGPoint(x: ringCentre.x, y: cradleCentre.y - 152))
+context.addLine(to: CGPoint(x: ringCentre.x, y: ringCentre.y - 212))
+context.move(to: CGPoint(x: ringCentre.x - 86, y: ringCentre.y - 212))
+context.addLine(to: CGPoint(x: ringCentre.x + 86, y: ringCentre.y - 212))
 context.strokePath()
 
 let image = context.makeImage()!
