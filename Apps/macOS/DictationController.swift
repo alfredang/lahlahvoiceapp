@@ -149,8 +149,8 @@ final class DictationController {
         AppleIntelligenceEditor.prewarm()
 
         Task {
-            let locale = await currentLocale()
-            try? await SpeechEngine.ensureInstalled(locale)
+            // Every language it listens for, so the first dictation in each one doesn't wait.
+            try? await SpeechEngine.ensureInstalled(await SpeechEngine.locales(for: store.settings))
         }
     }
 
@@ -222,6 +222,7 @@ final class DictationController {
         }
     }
 
+    /// The main language, for edits that don't start from speech.
     private func currentLocale() async -> Locale {
         let requested = Locale(identifier: store.settings.localeIdentifier)
         return await SpeechEngine.bestLocale(for: requested) ?? requested
@@ -288,13 +289,13 @@ final class DictationController {
                 guard await MicrophoneAccess.request() else {
                     throw DictationFailure("Allow microphone access for LahLah Voice in System Settings")
                 }
-                let locale = await currentLocale()
+                let locales = await SpeechEngine.locales(for: store.settings)
                 // Start hearing right away. The recogniser catches up once it's ready.
                 speech.beginBuffering()
                 try capture.start()
                 capture.isForwarding = true
                 try await speech.start(
-                    locale: locale, vocabulary: store.dictionary.map(\.term) + contextTerms)
+                    locales: locales, vocabulary: store.dictionary.map(\.term) + contextTerms)
                 // Cancelled while starting: don't leave the microphone running.
                 guard !Task.isCancelled, isActive else {
                     stopListening()
@@ -359,8 +360,11 @@ final class DictationController {
         if store.settings.playSounds { NSSound(named: "Pop")?.play() }
         phase = .working
         hud.update()
-        let raw = await speech.finish()
-        let locale = await currentLocale()
+        // Written in whichever of your languages was heard best.
+        let transcript = await speech.finishTranscript()
+        let raw = transcript.text
+        let locale: Locale
+        if let heard = transcript.locale { locale = heard } else { locale = await currentLocale() }
 
         if command {
             await applyCommand(raw, locale: locale)

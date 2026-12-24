@@ -108,9 +108,10 @@ public enum RemoteControl {
     public static let toggleDictation = "com.tertiaryinfotech.lahlahvoice.toggleDictation"
     public static let state = "com.tertiaryinfotech.lahlahvoice.state"
 
-    /// Wiki LLM and Planner.
+    /// Wiki LLM, Planner and LahLah Video (its AI panel talks to Claude Code or Codex).
     public static let allowedBundleIDs: Set<String> = [
         "com.tertiaryinfotech.markdownapp", "com.tertiaryinfotech.plannerapp",
+        "com.tertiaryinfotech.lahlahvideo",
     ]
 
     public static func isAllowed(_ bundleID: String?) -> Bool {

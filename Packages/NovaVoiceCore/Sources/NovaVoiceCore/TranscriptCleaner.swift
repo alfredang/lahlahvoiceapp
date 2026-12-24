@@ -21,10 +21,12 @@ public struct TranscriptCleaner: Sendable {
             text = Self.formatNumberedList(text)
         } else {
             text = Self.removeCJKFillers(text, locale: locale)
+            if Self.isChinese(locale) { text = Self.applyChineseBacktracks(text) }
             text = Self.removeRepeats(text)
         }
 
         text = Self.tidy(text)
+        if Self.isChinese(locale) { text = Self.tidyChineseSpacing(text) }
         if Self.isEnglish(locale) {
             text = Self.fixCapitalisation(text)
             text = Self.addMissingEndPunctuation(text)
@@ -36,6 +38,11 @@ public struct TranscriptCleaner: Sendable {
 
     private static func isEnglish(_ locale: Locale) -> Bool {
         locale.language.languageCode?.identifier == "en"
+    }
+
+    /// Mandarin and Cantonese, in either script.
+    private static func isChinese(_ locale: Locale) -> Bool {
+        ["zh", "yue"].contains(locale.language.languageCode?.identifier ?? "")
     }
 
     // MARK: - Fillers
@@ -66,10 +73,70 @@ public struct TranscriptCleaner: Sendable {
     }
 
     private static func removeCJKFillers(_ input: String, locale: Locale) -> String {
-        guard locale.language.languageCode?.identifier == "zh" else { return input }
+        guard isChinese(locale) else { return input }
         var text = input
         text = text.replacing(#"(?:^|(?<=[，。！？、\s]))(?:呃+|嗯+|额+|啊+)[，、]?"#, with: "")
         text = text.replacing(#"[，、]?(?:呃+|嗯+|额+)[，、]"#, with: "，")
+        // "那个" opening a sentence before a pronoun is a hesitation: "那个我们的会议" → "我们的会议".
+        // Elsewhere it means "that" and stays.
+        text = text.replacing(#"(?:^|(?<=[，。！？]))(?:那个|那個)[，、]?(?=[我你他她咱])"#, with: "")
+        return text
+    }
+
+    // MARK: - Chinese corrections
+
+    /// Words that take back what was just said: "改到星期三不对星期四" means Thursday.
+    private static let chineseBacktrackMarker =
+        #"[，,、\s]*(?:不对不对|不對不對|不对|不對|我是说|我是說|我的意思是|说错了|說錯了)[，,、:：\s]*(?:应该是|應該是|是)?"#
+
+    /// The correction replaces the part of the clause it lines up with: the first character of
+    /// the correction that was also said before marks where the replacement starts.
+    /// "两杯咖啡不对三杯" → "三杯咖啡". When nothing lines up the text is left for the model.
+    static func applyChineseBacktracks(_ input: String) -> String {
+        var text = input
+        var attempts = 0
+        while attempts < 8,
+            let range = text.range(of: chineseBacktrackMarker, options: .regularExpression)
+        {
+            attempts += 1
+            let before = String(text[..<range.lowerBound])
+            let after = text[range.upperBound...]
+            let end = after.firstIndex { "，。！？,.!?；;\n".contains($0) } ?? after.endIndex
+            let correction = after[..<end].trimmingCharacters(in: .whitespaces)
+            // A long clause after 不对 is usually a new thought ("不对我们再想想"), not a fix.
+            guard !correction.isEmpty, correction.count <= 8 else { break }
+
+            // Only the current sentence can be corrected.
+            let sentenceStart =
+                before.lastIndex { "。！？.!?\n".contains($0) }.map { before.index(after: $0) }
+                ?? before.startIndex
+            let prior = String(before[..<sentenceStart])
+            let clause = Array(before[sentenceStart...])
+            let fix = Array(correction)
+
+            var merged: String?
+            for (offset, character) in fix.enumerated() where !character.isWhitespace {
+                guard let index = clause.lastIndex(of: character), index - offset >= 0 else {
+                    continue
+                }
+                let start = index - offset
+                let stop = min(start + fix.count, clause.count)
+                merged = String(clause[..<start]) + correction + String(clause[stop...])
+                break
+            }
+            guard let merged else { break }
+            text = prior + merged + String(after[end...])
+        }
+        return text
+    }
+
+    /// Chinese isn't spaced: drop spaces between characters and before Chinese punctuation, but
+    /// keep the space around English words ("要 send 一个 email").
+    private static func tidyChineseSpacing(_ input: String) -> String {
+        var text = input
+        text = text.replacing(#"\s+(?=[，。！？、；：）》」』])"#, with: "")
+        text = text.replacing(#"(?<=[，。！？、；：（《「『])\s+"#, with: "")
+        text = text.replacing(#"(?<=\p{Han})[ \t]+(?=\p{Han})"#, with: "")
         return text
     }
 

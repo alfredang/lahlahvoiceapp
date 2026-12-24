@@ -20,11 +20,19 @@ struct PersonalizeView: View {
             }
 
             Section {
-                Picker("Language", selection: $store.settings.localeIdentifier) {
+                Picker("Main language", selection: $store.settings.localeIdentifier) {
                     ForEach(locales, id: \.identifier) { locale in
                         Text(SpeechEngine.displayName(for: locale)).tag(locale.identifier)
                     }
                 }
+                AlsoDetectLanguages(supported: locales)
+            } header: {
+                Text("Languages")
+            } footer: {
+                Text("Speak any of these and LahLah Voice writes in the one you used, such as English or Mandarin. English words inside Mandarin speech are kept.")
+            }
+
+            Section {
                 Picker("Style in this app", selection: $store.settings.defaultStyle) {
                     ForEach(WritingStyle.allCases) { Text($0.title).tag($0) }
                 }
@@ -75,6 +83,7 @@ struct PersonalizeView: View {
             {
                 store.settings.localeIdentifier = best.identifier
             }
+            await AlsoDetectLanguages.normalise(store)
         }
     }
 }

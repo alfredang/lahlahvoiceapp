@@ -313,18 +313,19 @@ struct SetupView: View {
     private func refresh() async {
         keyboardReady = SessionBridge.shared.keyboardHasRunWithFullAccess
         micGranted = MicrophoneAccess.isGranted
-        let requested = Locale(identifier: store.settings.localeIdentifier)
-        if let locale = await SpeechEngine.bestLocale(for: requested) {
-            modelReady = await SpeechEngine.isInstalled(locale)
+        var ready = true
+        for locale in await SpeechEngine.locales(for: store.settings) {
+            if await !SpeechEngine.isInstalled(locale) { ready = false }
         }
+        modelReady = ready
     }
 
     private func download() {
         modelProgress = 0
         Task {
-            let requested = Locale(identifier: store.settings.localeIdentifier)
-            let locale = await SpeechEngine.bestLocale(for: requested) ?? requested
-            try? await SpeechEngine.ensureInstalled(locale) { value in
+            // Every language dictation listens for, so detection works from the first dictation.
+            let locales = await SpeechEngine.locales(for: store.settings)
+            try? await SpeechEngine.ensureInstalled(locales) { value in
                 Task { @MainActor in modelProgress = value }
             }
             modelProgress = nil

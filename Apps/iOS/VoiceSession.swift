@@ -71,9 +71,9 @@ final class VoiceSession {
 
     var isOpen: Bool { state != .inactive }
 
-    private func locale() async -> Locale {
-        let requested = Locale(identifier: store.settings.localeIdentifier)
-        return await SpeechEngine.bestLocale(for: requested) ?? requested
+    /// The main language first, then the others it listens for at the same time.
+    private func locales() async -> [Locale] {
+        await SpeechEngine.locales(for: store.settings)
     }
 
     // MARK: - Session
@@ -89,7 +89,9 @@ final class VoiceSession {
             throw DictationError.microphoneDenied
         }
         do {
-            try await SpeechEngine.ensureInstalled(await locale())
+            // The main language must be ready. The others download in the background and join
+            // once they're on the iPhone.
+            if let main = await locales().first { try await SpeechEngine.ensureInstalled(main) }
             try capture.start()
         } catch {
             capture.stop()
@@ -165,7 +167,7 @@ final class VoiceSession {
         Task {
             do {
                 try await speech.start(
-                    locale: await locale(), vocabulary: store.dictionary.map(\.term))
+                    locales: await locales(), vocabulary: store.dictionary.map(\.term))
                 speechReady = true
                 if state != .listening {
                     await speech.cancel()
@@ -202,8 +204,15 @@ final class VoiceSession {
         capture.isForwarding = false
         set(state: .working)
         let duration = Date().timeIntervalSince(startedAt)
-        let raw = await speech.finish()
-        let chosen = await locale()
+        // Written in whichever of the speaker's languages was heard best.
+        let transcript = await speech.finishTranscript()
+        let raw = transcript.text
+        let chosen: Locale
+        if let heard = transcript.locale {
+            chosen = heard
+        } else {
+            chosen = await locales().first ?? Locale(identifier: store.settings.localeIdentifier)
+        }
 
         var text = ""
         if !raw.isEmpty {

@@ -28,7 +28,7 @@ final class NoteRecorder {
                 phase = .failed("LahLah Voice needs microphone access to record notes.")
                 return
             }
-            let locale = await chosenLocale(store)
+            let locales = await SpeechEngine.locales(for: store.settings)
             speech.onPartial = { [weak self] text in
                 Task { @MainActor in self?.transcript = text }
             }
@@ -39,7 +39,7 @@ final class NoteRecorder {
             speech.beginBuffering()
             try capture.start()
             capture.isForwarding = true
-            try await speech.start(locale: locale, vocabulary: store.dictionary.map(\.term))
+            try await speech.start(locales: locales, vocabulary: store.dictionary.map(\.term))
             startedAt = Date()
             phase = .recording
         } catch {
@@ -54,12 +54,15 @@ final class NoteRecorder {
         capture.stop()
         phase = .summarising
         let duration = Date().timeIntervalSince(startedAt)
-        let text = await speech.finish()
+        let heard = await speech.finishTranscript()
+        let text = heard.text
         guard !text.isEmpty else {
             phase = .idle
             return
         }
-        let locale = await chosenLocale(store)
+        // The note is tidied and summarised in the language it was spoken in.
+        let locale: Locale
+        if let spoken = heard.locale { locale = spoken } else { locale = await chosenLocale(store) }
         var note = VoiceNote(title: "Voice note", transcript: text, durationSeconds: duration)
         // Tidy the rambling first, like dictation, then summarise the tidy version.
         let cleaned = await DictationPipeline().process(

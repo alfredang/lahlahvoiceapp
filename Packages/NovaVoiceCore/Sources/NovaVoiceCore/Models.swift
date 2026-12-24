@@ -90,7 +90,11 @@ public struct NovaSettings: Codable, Equatable, Sendable {
     /// True when the open model is the primary or the fallback, so it should be downloaded.
     public var usesLocalModel: Bool { engineOrder.contains(.localModel) }
 
+    /// The main dictation language.
     public var localeIdentifier: String
+    /// Other languages to listen for at the same time (up to two). Each dictation is written in
+    /// whichever language was heard best, so English and Mandarin speakers needn't switch.
+    public var extraLocaleIdentifiers: [String]
     public var useAppleIntelligence: Bool
     /// Apple Intelligence by default. An open model is opt-in and downloaded on first use.
     public var cleanupEngine: CleanupEngine
@@ -135,6 +139,7 @@ public struct NovaSettings: Codable, Equatable, Sendable {
 
     public init(
         localeIdentifier: String = Locale.current.identifier,
+        extraLocaleIdentifiers: [String]? = nil,
         useAppleIntelligence: Bool = true,
         cleanupEngine: CleanupEngine = .appleIntelligence,
         localModelID: String = LocalModelOption.defaultID,
@@ -160,6 +165,8 @@ public struct NovaSettings: Codable, Equatable, Sendable {
         learnCorrections: Bool = false
     ) {
         self.localeIdentifier = localeIdentifier
+        self.extraLocaleIdentifiers =
+            extraLocaleIdentifiers ?? Self.suggestedExtraLanguages(besides: localeIdentifier)
         self.useAppleIntelligence = useAppleIntelligence
         self.cleanupEngine = cleanupEngine
         self.localModelID = localModelID
@@ -190,6 +197,9 @@ public struct NovaSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let base = NovaSettings()
         localeIdentifier = try values.decodeIfPresent(String.self, forKey: .localeIdentifier) ?? base.localeIdentifier
+        extraLocaleIdentifiers =
+            try values.decodeIfPresent([String].self, forKey: .extraLocaleIdentifiers)
+            ?? Self.suggestedExtraLanguages(besides: localeIdentifier)
         useAppleIntelligence = try values.decodeIfPresent(Bool.self, forKey: .useAppleIntelligence) ?? base.useAppleIntelligence
         cleanupEngine = try values.decodeIfPresent(CleanupEngine.self, forKey: .cleanupEngine) ?? base.cleanupEngine
         localModelID = try values.decodeIfPresent(String.self, forKey: .localModelID) ?? base.localModelID
@@ -213,6 +223,26 @@ public struct NovaSettings: Codable, Equatable, Sendable {
         sendInAgentApps = try values.decodeIfPresent(Bool.self, forKey: .sendInAgentApps) ?? base.sendInAgentApps
         spaceToSend = try values.decodeIfPresent(Bool.self, forKey: .spaceToSend) ?? base.spaceToSend
         learnCorrections = try values.decodeIfPresent(Bool.self, forKey: .learnCorrections) ?? base.learnCorrections
+    }
+
+    /// Languages to listen for besides the main one, before the speaker has chosen: the other
+    /// languages on the device, and Mandarin where English and Mandarin are both everyday
+    /// languages (Singapore and Malaysia).
+    public static func suggestedExtraLanguages(
+        besides main: String, preferred: [String] = Locale.preferredLanguages,
+        region: String? = Locale.current.region?.identifier
+    ) -> [String] {
+        var languages = Set([Locale(identifier: main).language.languageCode?.identifier])
+        var result: [String] = []
+        for identifier in preferred {
+            let code = Locale(identifier: identifier).language.languageCode?.identifier
+            guard languages.insert(code).inserted else { continue }
+            result.append(identifier)
+        }
+        if ["SG", "MY"].contains(region ?? ""), languages.insert("zh").inserted {
+            result.append("zh-CN")
+        }
+        return Array(result.prefix(2))
     }
 
     public func hotkeys(for action: HotkeyAction) -> [Hotkey] {

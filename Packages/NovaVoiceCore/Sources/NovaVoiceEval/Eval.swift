@@ -5,6 +5,7 @@ import NovaVoiceLocalModel
 // Runs NovaVoice's real pipeline from the command line, so the editing can be measured.
 //   novavoice-eval                    Run the intent fixtures through rules + Apple Intelligence.
 //   novavoice-eval --file audio.aiff  Transcribe a file with SpeechAnalyzer, then run the pipeline.
+//     Add --languages en-SG,zh-CN to listen in several languages and keep the one heard best.
 //   novavoice-eval --text "…" [--style clear]  Run typed text through the pipeline in one style.
 //   Add --model <Hugging Face id> to any of these to use an open model instead of Apple's.
 //   With --text, add --note "…" (repeatable) to test About you notes.
@@ -54,9 +55,23 @@ struct Eval {
 
         if let index = arguments.firstIndex(of: "--file"), arguments.count > index + 1 {
             let url = URL(fileURLWithPath: arguments[index + 1])
-            let chosen = await SpeechEngine.bestLocale(for: locale) ?? locale
-            print("Recogniser locale:", chosen.identifier)
-            let raw = try await SpeechEngine().transcribe(file: url, locale: chosen)
+            // --languages en-SG,zh-CN listens in each and keeps the one heard best.
+            let requested = arguments.firstIndex(of: "--languages").flatMap { i in
+                arguments.count > i + 1 ? arguments[i + 1].split(separator: ",").map(String.init) : nil
+            } ?? [locale.identifier]
+            var locales: [Locale] = []
+            for identifier in requested {
+                let wanted = Locale(identifier: identifier)
+                locales.append(await SpeechEngine.bestLocale(for: wanted) ?? wanted)
+            }
+            print("Listening for:", locales.map(\.identifier).joined(separator: ", "))
+            try await SpeechEngine.ensureInstalled(locales)
+            let start = Date()
+            let transcript = try await SpeechEngine().transcribe(file: url, locales: locales)
+            let raw = transcript.text
+            let chosen = transcript.locale ?? locales[0]
+            print("LANGUAGE:", chosen.identifier,
+                  String(format: "(%.1fs)", Date().timeIntervalSince(start)))
             print("HEARD:", raw)
             let result = await pipeline.process(
                 raw: raw, style: .casual, locale: chosen, dictionary: [], snippets: [],

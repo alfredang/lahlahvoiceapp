@@ -569,12 +569,21 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var store = store
         Form {
-            Section("Dictation") {
-                Picker("Language", selection: $store.settings.localeIdentifier) {
+            Section {
+                Picker("Main language", selection: $store.settings.localeIdentifier) {
                     ForEach(locales, id: \.identifier) { locale in
                         Text(SpeechEngine.displayName(for: locale)).tag(locale.identifier)
                     }
                 }
+                AlsoDetectLanguages(supported: locales)
+            } header: {
+                Text("Languages")
+            } footer: {
+                Text("Speak any of these and LahLah Voice writes in the one you used, such as English or Mandarin. English words inside Mandarin speech are kept. Each language is a one-time download from Apple.")
+                    .font(.caption)
+                    .foregroundStyle(Brand.muted)
+            }
+            Section("Dictation") {
                 Toggle("Understand what I meant, not just what I said", isOn: $store.settings.useAppleIntelligence)
                 if store.settings.useAppleIntelligence {
                     ModelChoice()
@@ -662,6 +671,7 @@ struct SettingsView: View {
             {
                 store.settings.localeIdentifier = best.identifier
             }
+            await AlsoDetectLanguages.normalise(store)
         }
     }
 }
