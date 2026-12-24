@@ -8,14 +8,20 @@ import Foundation
 public struct TranscriptCleaner: Sendable {
     public init() {}
 
-    public func clean(_ raw: String, locale: Locale = .current, style: WritingStyle = .casual) -> String {
+    /// With `leavesUnclearCorrections`, a correction the rules can only guess at stays in the text,
+    /// for a language model to work out.
+    public func clean(
+        _ raw: String, locale: Locale = .current, style: WritingStyle = .casual,
+        leavesUnclearCorrections: Bool = false
+    ) -> String {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return "" }
 
         if Self.isEnglish(locale) {
             text = Self.applyDeletions(text)
             text = Self.removeEnglishFillers(text)
-            text = Self.applyBacktracks(text)
+            text = Self.applyLikeForLikeCorrections(text)
+            text = Self.applyBacktracks(text, onlyClear: leavesUnclearCorrections)
             text = Self.removeRepeats(text)
             text = Self.applySpokenPunctuation(text)
             text = Self.formatNumberedList(text)
@@ -167,12 +173,46 @@ public struct TranscriptCleaner: Sendable {
     private static let backtrackMarker =
         #"(?:,|\.|\s)\s*(?:no,?\s+wait|wait,?\s+no|actually,?\s+no|no,?\s+actually|no,?\s+sorry|sorry,?\s+no|oh,?\s+no,?\s+wait|sorry,?\s+i\s+mean|or\s+rather|i\s+meant|i\s+mean|make\s+that|correction|let\s+me\s+rephrase|rather|wait|actually(?=,?\s+(?:let'?s|let\s+us|make|i'?ll|we'?ll|it'?s|at|on|in)\b))[,.:?!]?\s+"#
 
-    private static func applyBacktracks(_ input: String) -> String {
+    private static let numberWord =
+        #"(?:\d[\d:.,]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)"#
+
+    /// "five no six people" → "six people", "eight thirty, no, eight fifteen" → "eight fifteen".
+    /// A bare "no" is only a correction between two things of the same kind.
+    static func applyLikeForLikeCorrections(_ input: String) -> String {
+        let number = numberWord + #"(?:[\s-]+"# + numberWord + #")*(?:\s*[ap]\.?m\b\.?)?"#
+        let day = #"(?:mon|tues|wednes|thurs|fri|satur|sun)day"#
+        let month =
+            #"(?:january|february|march|april|may|june|july|august|september|october|november|december)"#
+        let change =
+            #",?\s+(?:(?:or|oh|no|wait|sorry|actually|rather|i mean|make that),?\s+)*(?:no|wait|sorry|actually|rather|i mean|make that)[,?]?\s+"#
+        var text = input
+        for kind in [number, day, month] {
+            // Said again with its preposition: "on Friday no on Monday" → "on Monday".
+            text = text.replacing(
+                #"\b(at|on|in|by|for)\s+"# + kind + change + #"(?=\1\s+"# + kind + #"\b)"#, with: "")
+            // Twice, for a speaker who changes their mind twice.
+            for _ in 0..<2 {
+                text = text.replacing(#"\b"# + kind + change + #"(?="# + kind + #"\b)"#, with: "")
+            }
+        }
+        // "the second chart no the third chart" → "the third chart": the same noun, said again.
+        // "It wasn't the first time, actually the second time" is left alone.
+        let the = #"(?:the|an?|my|your|our)\s+"#
+        text = text.replacing(
+            #"(?<!n['’]t )(?<!\bnot )\b"# + the + #"[\w'-]+\s+([a-z]{3,})"# + change
+                + #"(?="# + the + #"[\w'-]+\s+\1\b)"#, with: "")
+        return text
+    }
+
+    private static func applyBacktracks(_ input: String, onlyClear: Bool = false) -> String {
         var text = input
         var guardCount = 0
+        var searchEnd = 0
         while guardCount < 8,
+            let start = text.index(text.startIndex, offsetBy: searchEnd, limitedBy: text.endIndex),
             let range = text.range(
-                of: backtrackMarker, options: [.regularExpression, .caseInsensitive])
+                of: backtrackMarker, options: [.regularExpression, .caseInsensitive],
+                range: start..<text.endIndex)
         {
             guardCount += 1
             let before = String(text[..<range.lowerBound])
@@ -195,10 +235,27 @@ public struct TranscriptCleaner: Sendable {
             let priorSentences = String(before[..<sentenceStart])
             let clause = String(before[sentenceStart...])
 
+            if onlyClear, !isClear(clause: clause, correction: correction) {
+                searchEnd = text.distance(from: text.startIndex, to: range.upperBound)
+                continue
+            }
             let merged = merge(clause: clause, correction: correction)
             text = priorSentences + merged + remainder
         }
         return text
+    }
+
+    /// Whether it's plain what a correction replaces: it's short, or it restarts from a word
+    /// already said. "that Japanese place or actually no the Italian one near the MRT" is neither.
+    private static func isClear(clause: String, correction: String) -> Bool {
+        let words = correction.split(separator: " ").map {
+            $0.lowercased().trimmingCharacters(in: .punctuationCharacters)
+        }
+        guard words.count > 3, let first = words.first else { return true }
+        let said = clause.split(separator: " ").map {
+            $0.lowercased().trimmingCharacters(in: .punctuationCharacters)
+        }
+        return !connectiveWords.contains(first) && said.contains(first)
     }
 
     private static func merge(clause: String, correction: String) -> String {

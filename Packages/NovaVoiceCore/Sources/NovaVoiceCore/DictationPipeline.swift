@@ -159,13 +159,17 @@ public struct DictationPipeline: Sendable {
 
         // Snippets inside a sentence become placeholders so the model can't reword them.
         let (protected, placeholders) = Self.protectSnippets(in: ruled, snippets: snippets)
+        // The model gets any correction the rules could only guess at, and works it out itself.
+        let light = cleaner.clean(
+            trimmed, locale: locale, style: style, leavesUnclearCorrections: true)
+        let forModel = light == ruled ? protected : Self.protectSnippets(in: light, snippets: snippets).0
 
         var finalText = protected
         var usedAI = false
         if useAppleIntelligence, style != .verbatim || ruled != trimmed {
             let terms = dictionary.map(\.term) + contextTerms
             if let edited = await editor.edit(
-                protected, style: style, category: category, locale: locale, dictionary: terms,
+                forModel, style: style, category: category, locale: locale, dictionary: terms,
                 personalContext: personalContext),
                 placeholders.keys.allSatisfy({ edited.contains($0) })
             {

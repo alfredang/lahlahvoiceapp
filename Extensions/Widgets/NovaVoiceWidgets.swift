@@ -36,7 +36,7 @@ struct SessionLiveActivity: Widget {
                     .foregroundStyle(tint(context.state.phase))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(context.state.phase)).font(.headline)
-                    Text("Tap Speak on the LahLah Voice keyboard")
+                    Text("Tap the mic on the LahLah Voice keyboard")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -64,7 +64,7 @@ struct SessionLiveActivity: Widget {
                     .tint(Self.listening)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text("Tap Speak on the LahLah Voice keyboard")
+                    Text("Tap the mic on the LahLah Voice keyboard")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -49,12 +49,12 @@ struct PersonalizeView: View {
 
             Section {
                 Picker("Close when idle after", selection: $store.settings.sessionMinutes) {
-                    ForEach([2, 5, 15, 30], id: \.self) { Text("\($0) minutes").tag($0) }
+                    ForEach([2, 5, 15, 30, 60], id: \.self) { Text($0 == 60 ? "1 hour" : "\($0) minutes").tag($0) }
                 }
             } header: {
                 Text("Voice session")
             } footer: {
-                Text("The microphone stays on during a session, and the orange dot and Live Activity show this. Audio between dictations is discarded, never stored.")
+                Text("A longer session means fewer trips to this app from the keyboard. The microphone stays on during a session, and the orange dot and Live Activity show this. Audio between dictations is discarded, never stored.")
             }
 
             Section("Privacy") {

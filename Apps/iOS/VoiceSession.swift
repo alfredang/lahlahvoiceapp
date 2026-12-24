@@ -22,6 +22,8 @@ final class VoiceSession {
 
     /// Finished text when dictating inside the app rather than through the keyboard.
     var onLocalResult: ((String) -> Void)?
+    /// The keyboard's mic opened the app, which shows how to go back.
+    var isHandingOff = false
 
     private let capture = AudioCapture()
     private let speech = SpeechEngine()
@@ -67,6 +69,16 @@ final class VoiceSession {
         }
 
         AppleIntelligenceEditor.prewarm()
+        useClearStyleOnce()
+    }
+
+    /// Clear and concise became the default after 1.0. Anyone still on the old default moves to
+    /// it once, and whatever they choose afterwards stays.
+    private func useClearStyleOnce() {
+        let key = "clearStyleDefaultApplied"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        if store.settings.defaultStyle == .casual { store.settings.defaultStyle = .clear }
     }
 
     var isOpen: Bool { state != .inactive }
@@ -102,6 +114,27 @@ final class VoiceSession {
         set(state: .ready)
         startHeartbeat()
         resetIdleTimer()
+    }
+
+    /// The keyboard's mic was tapped with no session open.
+    func beginHandoff(retrying: Bool = false) async {
+        isHandingOff = true
+        if retrying { lastFailure = nil }
+        // iOS can stop the audio while the app is suspended, without telling it.
+        if isOpen, !capture.isRunning { await endSession() }
+        do {
+            try await startSession()
+            bridge.publish(state: state)
+        } catch {
+            // `lastFailure` says what went wrong, on the handoff screen.
+        }
+    }
+
+    /// The speaker is on their way back to their chat, so its keyboard can start listening.
+    func finishHandoff() {
+        guard isHandingOff else { return }
+        isHandingOff = false
+        bridge.markHandoffReturned()
     }
 
     func endSession() async {
@@ -155,6 +188,7 @@ final class VoiceSession {
         guard state == .ready else { return }
         isLocal = local
         partial = ""
+        lastFailure = nil
         speechReady = false
         stopRequested = false
         startedAt = Date()

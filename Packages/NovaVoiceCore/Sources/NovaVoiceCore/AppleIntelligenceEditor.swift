@@ -141,9 +141,8 @@ public struct AppleIntelligenceEditor: Sendable {
             ? "" : "\nSpell these words exactly this way: \(dictionary.prefix(40).joined(separator: ", "))"
         let task =
             style == .clear
-            ? "Rewrite this dictation clearly and concisely, as the speaker would have typed it. "
-                + "Remove thinking-aloud words such as okay, so, right? and and then you say that. "
-                + "Keep every point and question."
+            ? "Work out what the speaker of this dictation means, then write it clearly and concisely, "
+                + "as they would have typed it. Keep every point, reason and question."
             : "Rewrite this dictation."
         // The examples are in English, so without this the model translates other languages.
         let language = Self.languageName(locale).map {
@@ -170,14 +169,20 @@ public struct AppleIntelligenceEditor: Sendable {
             }
         }
 
-        let session = LanguageModelSession(instructions: instructions)
         do {
-            let response = try await session.respond(
-                to: prompt, generating: EditedDictation.self,
-                options: GenerationOptions(sampling: .greedy, temperature: 0.1))
+            if IntentEditor.handles(style: style, locale: locale) {
+                return try await IntentEditor.write(
+                    text, context: personalContext, vocabulary: dictionary
+                ) { try await Self.respond(instructions: $0, turns: $1, prompt: $2) }
+            }
+            let reply = try await Self.respond(instructions: instructions, prompt: prompt)
             let output = Self.withoutRecitedDictionary(
-                response.content.text.trimmingCharacters(in: .whitespacesAndNewlines), dictionary)
-            return Self.isFaithful(output, to: text, style: style) ? output : nil
+                reply.trimmingCharacters(in: .whitespacesAndNewlines), dictionary)
+            let faithful = Self.isFaithful(output, to: text, style: style)
+            #if DEBUG
+            if !faithful { print("Rejected as unfaithful:", output) }
+            #endif
+            return faithful ? output : nil
         } catch {
             // Guardrails, rate limits (common in the background) and context overflow all end
             // up here. The rule-based text is a correct, if plainer, answer.
@@ -185,6 +190,40 @@ public struct AppleIntelligenceEditor: Sendable {
             print("Apple Intelligence declined:", error)
             #endif
             return nil
+        }
+    }
+
+    /// Asks Apple Intelligence once, and once more if iOS says the app is asking too often. That
+    /// can happen on the iPhone, where the app works in the background for the keyboard.
+    private static func respond(
+        instructions: String, turns: [(String, String)] = [], prompt: String
+    ) async throws -> String {
+        func ask() async throws -> String {
+            // Worked examples as earlier turns, answered in plain text.
+            if !turns.isEmpty {
+                var entries: [FoundationModels.Transcript.Entry] = [
+                    .instructions(.init(segments: [.text(.init(content: instructions))], toolDefinitions: []))
+                ]
+                for (said, written) in turns {
+                    entries.append(.prompt(.init(segments: [.text(.init(content: said))])))
+                    entries.append(
+                        .response(.init(assetIDs: [], segments: [.text(.init(content: written))])))
+                }
+                let session = LanguageModelSession(transcript: FoundationModels.Transcript(entries: entries))
+                return try await session.respond(
+                    to: prompt, options: GenerationOptions(sampling: .greedy)).content
+            }
+            let session = LanguageModelSession(instructions: instructions)
+            return try await session.respond(
+                to: prompt, generating: EditedDictation.self,
+                options: GenerationOptions(sampling: .greedy, temperature: 0.1)
+            ).content.text
+        }
+        do {
+            return try await ask()
+        } catch LanguageModelSession.GenerationError.rateLimited {
+            try await Task.sleep(for: .milliseconds(700))
+            return try await ask()
         }
     }
 
@@ -207,7 +246,7 @@ public struct AppleIntelligenceEditor: Sendable {
         no wait, actually, sorry, I mean, make that, scratch that.
         - Fix grammar, punctuation and capitalisation.
         - Turn spoken lists into a numbered list.
-        - Keep every name, number, date, fact and meaning. Do not summarise or add new details.
+        - Keep every name, number, date, fact and meaning. Do not add new details.
         - Keep the speaker's language. Do not translate. Words said in another language, such as \
         English words in Chinese speech, stay as they were said.
         - Chinese stays in the script it was written in (Simplified or Traditional) and uses \
@@ -301,28 +340,44 @@ public struct AppleIntelligenceEditor: Sendable {
             "- Tone: keep the speaker's own wording wherever you can. Change only what the rules above require."
         case .clear:
             """
-            - Tone: clear and concise. The speaker was thinking aloud. Write what they meant in \
-            short, well-formed sentences, as they would have typed it.
-            - Drop thinking-aloud phrases and tag questions: so, okay, right?, kind of, basically, \
-            I think I roughly, and then you say that, it turns out that.
-            - Say each point once. Merge repeated or restarted sentences into one.
+            - Write the message the speaker would have typed after thinking it through: what they \
+            mean, in short, clear, well-formed sentences. Rephrase freely. Do not transcribe.
+            - Lead with the point. Join scattered remarks about the same thing into one sentence.
+            - Leave out thinking aloud: so, okay, yeah, oh ya, right?, the thing is, kind of, basically, \
+            I was thinking, maybe or actually no.
+            - A choice the speaker dropped must not appear at all, not even as "A or B".
+            - Several things to do, check or buy become a numbered list.
             - Fix words the speech recogniser clearly misheard, when the topic makes the intended \
             word obvious, for example "irreputable representation" → "irreducible representation".
-            - Keep every point, step, example and question, in the speaker's order and voice (I, you). \
-            This is not a summary: nothing the speaker asked or said may be lost.
+            - Keep every request, question, reason, name, number, date and time, in the speaker's own \
+            voice (I, you). Never add anything they didn't say.
             """
         }
     }
 
     /// Worked examples for the clear style. The small model follows examples better than rules.
     private static let clearExamples = """
+
+        Examples of clear writing:
         Dictation: okay so I think I get it so basically the cache is you know it's per user right and \
         then you said that each request kind of checks it first but how does the expiry work I don't get that
-        Text: I think I get it: the cache is per user, and each request checks it first. But how does the expiry work?
+        Text: I understand that the cache is per user and each request checks it first. How does the expiry work?
 
-        Dictation: so for the launch we need the we need the banner and the um the email and then \
-        it turns out the email has to go out on Monday no Tuesday so can you draft it
-        Text: For the launch we need the banner and the email. The email has to go out on Tuesday. Can you draft it?
+        Dictation: hi so I was thinking about the gift for dad like maybe a watch or actually no the \
+        leather wallet because he already has like three watches so can you order it by Monday
+        Text: Let's get Dad the leather wallet, because he already has three watches. Can you order it by Monday?
+
+        Dictation: yeah so it's great you got the job but um remember to sleep early and and also don't \
+        skip breakfast and message me when you when you get there okay
+        Text: Great that you got the job! Remember to sleep early, don't skip breakfast, and message me when you get there.
+
+        Dictation: before the launch we have to check two things the banner then the email and oh also \
+        ask Priya to come at nine
+        Text: Before the launch, we need to check:
+        1. The banner
+        2. The email
+
+        Please also ask Priya to come at nine.
         """
 
     private static func categoryRule(_ category: AppCategory?) -> String {
@@ -437,7 +492,7 @@ public struct AppleIntelligenceEditor: Sendable {
             }
             if !latin.isEmpty { words.append(latin) }
         }
-        return words.map { cardinals.contains($0) ? numberWords[$0] ?? $0 : $0 }
+        return words.map { cardinalValues[$0].map(String.init) ?? $0 }
     }
 
     /// Han ideographs and kana: scripts written without spaces between words.
@@ -461,17 +516,57 @@ public struct AppleIntelligenceEditor: Sendable {
         "五": "5", "六": "6", "七": "7", "八": "8", "九": "9", "十": "10",
     ]
 
-    private static let cardinals: Set<String> = [
-        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-        "eleven", "twelve",
+    private static let cardinalValues: [String: Int] = [
+        "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+        "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
+        "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+        "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+        "seventy": 70, "eighty": 80, "ninety": 90,
     ]
 
+    /// Every number that a run of number words could be written as: "eight fifteen" gives 8 and
+    /// 15 (for 8:15), "two hundred and fifty" gives 250, and "fifty thousand" gives 50 and 000.
+    private static func spokenNumbers(in text: String) -> Set<String> {
+        let words = text.lowercased().split { !$0.isLetter }.map(String.init)
+        var result: Set<String> = []
+        for start in words.indices where cardinalValues[words[start]] != nil {
+            var total = 0
+            var current = 0
+            var last = Int.max
+            for word in words[start...].prefix(10) {
+                if let value = cardinalValues[word] {
+                    // "eight fifteen" is two numbers; "twenty five" and "hundred five" are one.
+                    guard last == Int.max || last >= 100 || (last >= 20 && last < 100 && value < 10)
+                    else { break }
+                    current += value
+                    last = value
+                } else if word == "hundred" {
+                    current = max(current, 1) * 100
+                    last = 100
+                } else if word == "thousand" || word == "million" {
+                    total += max(current, 1) * (word == "thousand" ? 1000 : 1_000_000)
+                    current = 0
+                    last = 1000
+                } else if word == "and", last >= 100, last != Int.max {
+                    continue
+                } else {
+                    break
+                }
+                let value = total + current
+                result.insert(String(value))
+                result.formUnion(value.formatted(.number.locale(Locale(identifier: "en_US")))
+                    .split(separator: ",").map(String.init))
+            }
+        }
+        return result
+    }
+
     /// Digit runs, plus spoken numbers such as "one" written as "1". Superscripts like ² split off.
-    private static func numbers(in text: String) -> Set<String> {
+    static func numbers(in text: String) -> Set<String> {
         let digits = text.split { !($0.isASCII && $0.isNumber) }.map(String.init)
         let spoken = text.lowercased().split { !$0.isLetter }.compactMap { numberWords[String($0)] }
         let chinese = text.compactMap { chineseDigits[String($0)] }
-        return Set(digits + spoken + chinese)
+        return Set(digits + spoken + chinese).union(spokenNumbers(in: text))
     }
 
     private static let numberWords: [String: String] = [

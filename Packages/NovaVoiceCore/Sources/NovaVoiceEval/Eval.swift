@@ -4,6 +4,7 @@ import NovaVoiceLocalModel
 
 // Runs NovaVoice's real pipeline from the command line, so the editing can be measured.
 //   novavoice-eval                    Run the intent fixtures through rules + Apple Intelligence.
+//     Add --clear to measure the Clear and concise style on rambling speech.
 //   novavoice-eval --file audio.aiff  Transcribe a file with SpeechAnalyzer, then run the pipeline.
 //     Add --languages en-SG,zh-CN to listen in several languages and keep the one heard best.
 //   novavoice-eval --text "…" [--style clear]  Run typed text through the pipeline in one style.
@@ -81,7 +82,8 @@ struct Eval {
             return
         }
 
-        let report = await IntentEvaluation.run(locale: locale, localModel: localModel)
+        let style: WritingStyle = arguments.contains("--clear") ? .clear : .casual
+        let report = await IntentEvaluation.run(locale: locale, localModel: localModel, style: style)
         print(report.text)
         if report.passed != report.total { exit(1) }
     }

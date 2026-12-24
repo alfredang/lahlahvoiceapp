@@ -67,8 +67,8 @@ struct HomeView: View {
                     .font(.headline)
             }
             Text(session.isOpen
-                ? "Go to any app and tap Speak on the LahLah Voice keyboard. The session closes by itself after \(store.settings.sessionMinutes) idle minutes."
-                : "Start a session, then tap Speak on the LahLah Voice keyboard in any app.")
+                ? "Go to any app and tap the mic on the LahLah Voice keyboard. The session closes by itself after \(store.settings.sessionMinutes) idle minutes."
+                : "Tap the mic on the LahLah Voice keyboard in any app. You can also start a session here first.")
                 .font(.subheadline)
                 .foregroundStyle(Brand.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -274,9 +274,10 @@ struct SetupView: View {
             }
 
             Section("How it works") {
-                Label("Start a session here, from Control Center, with the Action button, or by asking Siri.", systemImage: "1.circle")
-                Label("Go to WhatsApp, Telegram, ChatGPT or any other app and switch to the LahLah Voice keyboard.", systemImage: "2.circle")
-                Label("Tap Speak, talk naturally, and tap again. Your text appears, without the ums and false starts.", systemImage: "3.circle")
+                Label("In WhatsApp, Telegram, ChatGPT or any other app, switch to the LahLah Voice keyboard and tap the mic.", systemImage: "1.circle")
+                Label("The first time, LahLah Voice opens to turn the microphone on. Swipe back to your chat.", systemImage: "2.circle")
+                Label("Talk naturally, then tap the tick. What you meant appears, clearly written.", systemImage: "3.circle")
+                Label("The microphone stays ready for a few minutes, so the next mic tap starts straight away.", systemImage: "4.circle")
             }
 
             Section("Your keyboard") {

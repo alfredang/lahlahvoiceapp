@@ -6,6 +6,7 @@ import SwiftUI
 struct NovaVoiceApp: App {
     @State private var session = VoiceSession.shared
     @State private var demo = DemoMode.current
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +16,17 @@ struct NovaVoiceApp: App {
                 .tint(Brand.accent)
                 .preferredColorScheme(.light)
                 .onAppear { demo?.seed(session.store) }
+                .overlay {
+                    if session.isHandingOff { HandoffView().environment(session).tint(Brand.accent) }
+                }
+                .onOpenURL { url in
+                    guard url == SessionBridge.handoffURL, SessionBridge.shared.wasJustAskedForHandoff()
+                    else { return }
+                    Task { await session.beginHandoff() }
+                }
+                .onChange(of: scenePhase) {
+                    if scenePhase == .background { session.finishHandoff() }
+                }
                 #if DEBUG
                 .task { await DebugEvaluation.runIfRequested() }
                 #endif
@@ -102,9 +114,10 @@ struct DemoMode {
 
 #if DEBUG
 /// `-NVEval` runs the intent fixtures through the real on-device model and exits.
+/// `-NVEvalHandoff` opens a session and listens briefly, as the keyboard's mic does.
 /// `-NVEvalFile <path>` does the same for an audio file, through the real recogniser.
 enum DebugEvaluation {
-    static func runIfRequested() async {
+    @MainActor static func runIfRequested() async {
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains(where: { $0.hasPrefix("-NVEval") }) else { return }
         // Simulator stdout redirection is unreliable, so results go to a file in Documents.
@@ -112,9 +125,31 @@ enum DebugEvaluation {
         freopen(output.path, "w", stdout)
         setbuf(stdout, nil)
         let locale = Locale(identifier: "en_US")
-        if arguments.contains("-NVEval") {
-            let report = await IntentEvaluation.run(locale: locale)
+        if arguments.contains("-NVEval") || arguments.contains("-NVEvalClear") {
+            let report = await IntentEvaluation.run(
+                locale: locale, style: arguments.contains("-NVEvalClear") ? .clear : .casual)
             print(report.text)
+            exit(0)
+        }
+        if arguments.contains("-NVEvalHandoff") {
+            // The whole trip the keyboard's mic makes, with the real microphone. Nothing is kept.
+            let session = VoiceSession.shared
+            let bridge = SessionBridge.shared
+            bridge.askForHandoff()
+            await session.beginHandoff()
+            print("AFTER HANDOFF:", session.state, session.lastFailure ?? "no failure")
+            session.finishHandoff()
+            print("KEYBOARD MAY START:", bridge.state, bridge.takeReturnedHandoff())
+            bridge.post(.startRequested)
+            for second in 1...4 {
+                try? await Task.sleep(for: .seconds(1))
+                print("LISTENING \(second)s:", bridge.state, "level", bridge.level, session.lastFailure ?? "no failure")
+            }
+            bridge.post(.cancelRequested)
+            try? await Task.sleep(for: .seconds(1))
+            print("AFTER CANCEL:", bridge.state)
+            await session.endSession()
+            print("ENDED:", bridge.state)
             exit(0)
         }
         if let index = arguments.firstIndex(of: "-NVEvalFile"), arguments.count > index + 1 {

@@ -14,7 +14,7 @@ final class KeyboardModel {
     var sessionState: SessionState = .inactive
     var level: Float = 0
     var hint: String?
-    var style: WritingStyle = .casual
+    var style: WritingStyle = .clear
     var hasFullAccess = true
     var showsNextKeyboard = true
     var returnTitle = "return"
@@ -23,6 +23,7 @@ final class KeyboardModel {
     var deleteBackward: () -> Void = {}
     var nextKeyboard: () -> Void = {}
     var micTapped: () -> Void = {}
+    var cancelTapped: () -> Void = {}
     var styleChanged: (WritingStyle) -> Void = { _ in }
     /// The text just before the cursor, used for double-space and auto-capitals.
     var textBeforeCursor: () -> String? = { nil }
@@ -77,6 +78,7 @@ struct KeyboardView: View {
 
     private let keyHeight: CGFloat = 42
     private let gap: CGFloat = 6
+    private let barHeight: CGFloat = 44
 
     var body: some View {
         VStack(spacing: 10) {
@@ -95,68 +97,71 @@ struct KeyboardView: View {
 
     // MARK: - Voice bar
 
-    private var voiceBar: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(WritingStyle.allCases) { style in
-                    Button(style.title) {
-                        model.style = style
-                        model.styleChanged(style)
-                    }
-                }
-            } label: {
-                Text(model.style.title)
-                    .font(.footnote.weight(.medium))
-                    .padding(.horizontal, 10)
-                    .frame(height: 36)
-                    .background(keyColor, in: Capsule())
-                    .foregroundStyle(.primary)
-            }
-            .accessibilityLabel("Writing style, \(model.style.title)")
-
-            Button(action: model.micTapped) {
-                HStack(spacing: 8) {
-                    micContent
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 36)
-                .background(micBackground, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(micAccessibilityLabel)
-        }
-    }
-
-    @ViewBuilder private var micContent: some View {
+    @ViewBuilder private var voiceBar: some View {
         switch model.sessionState {
         case .listening:
-            WaveBars(level: model.level)
-            Text("Tap when done")
+            HStack(spacing: 12) {
+                roundButton("xmark", label: "Cancel", background: controlColor, foreground: .primary, action: model.cancelTapped)
+                ListeningWave(level: model.level)
+                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(brandEmber)
+                    .accessibilityLabel("Listening")
+                roundButton("checkmark", label: "Finish dictating", background: brandEmber, foreground: .white, action: model.micTapped)
+            }
+            .frame(height: barHeight)
         case .working:
-            Image(systemName: "ellipsis")
-            Text("Writing…")
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Writing what you meant…").font(.subheadline.weight(.medium))
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: barHeight)
         case .ready, .inactive:
-            Image(systemName: "mic.fill")
-            Text("Speak")
+            HStack(spacing: 12) {
+                styleMenu
+                Spacer()
+                roundButton("mic.fill", label: "Start dictating", background: brandEmber, foreground: .white, action: model.micTapped)
+            }
+            .frame(height: barHeight)
         }
     }
 
-    private var micBackground: AnyShapeStyle {
-        switch model.sessionState {
-        case .listening: AnyShapeStyle(brandListening)
-        case .working: AnyShapeStyle(Color.gray)
-        default: AnyShapeStyle(brandEmber)
+    private var styleMenu: some View {
+        Menu {
+            Picker("Writing style", selection: Binding(
+                get: { model.style },
+                set: { model.style = $0; model.styleChanged($0) }
+            )) {
+                ForEach(WritingStyle.allCases) { Text($0.title).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .medium))
+                Text(model.style.title).font(.footnote.weight(.medium))
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 12)
+            .frame(height: barHeight)
+            .contentShape(Rectangle())
         }
+        .tint(.primary)
+        .accessibilityLabel("Writing style, \(model.style.title)")
     }
 
-    private var micAccessibilityLabel: String {
-        switch model.sessionState {
-        case .listening: "Stop dictating"
-        case .working: "Writing your text"
-        default: "Start dictating"
+    private func roundButton(
+        _ symbol: String, label: String, background: Color, foreground: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(foreground)
+                .frame(width: barHeight, height: barHeight)
+                .background(background, in: Circle())
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .accessibilityLabel(label)
     }
 
     private func hintView(_ hint: String) -> some View {
@@ -263,7 +268,7 @@ struct KeyboardView: View {
             }
 
             KeyCap(height: keyHeight, background: keyColor, action: model.tapSpace) {
-                Text("space").font(.system(size: 15))
+                Text("LahLah Voice").font(.system(size: 15)).lineLimit(1).minimumScaleFactor(0.7)
             }
 
             KeyCap(height: keyHeight, background: controlColor, action: {
@@ -286,22 +291,23 @@ struct KeyboardView: View {
         scheme == .dark ? Color(white: 0.26) : Color(red: 0.68, green: 0.70, blue: 0.74)
     }
 
-    // The keyboard doesn't link the app's Brand file, so it keeps its own copies of two colours.
+    // The keyboard doesn't link the app's Brand file, so it keeps its own copy of the colour.
     private var brandEmber: Color { Color(red: 0.91, green: 0.455, blue: 0.231) }
-    private var brandListening: Color { Color(red: 0.78, green: 0.27, blue: 0.14) }
 }
 
-struct WaveBars: View {
+/// The live waveform across the bar while listening.
+struct ListeningWave: View {
     var level: Float
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(0..<4, id: \.self) { index in
-                Capsule()
-                    .frame(width: 2.5, height: 4 + CGFloat(level) * (index % 2 == 0 ? 12 : 8))
+        HStack(spacing: 3) {
+            ForEach(0..<24, id: \.self) { index in
+                // Taller in the middle, uneven like speech.
+                let shape = sin(Double(index) / 23 * .pi) * (index % 3 == 0 ? 1 : (index % 2 == 0 ? 0.7 : 0.45))
+                Capsule().frame(width: 3, height: 4 + CGFloat(level) * 32 * shape)
             }
         }
-        .animation(.easeOut(duration: 0.1), value: level)
+        .animation(.easeOut(duration: 0.12), value: level)
     }
 }
 

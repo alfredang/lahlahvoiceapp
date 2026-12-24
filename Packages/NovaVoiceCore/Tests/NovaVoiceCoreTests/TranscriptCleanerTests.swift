@@ -30,6 +30,13 @@ import Testing
         ("The meeting is at 3, Actually, no, 4 o'clock.", "The meeting is at 4 o'clock."),
         ("the meeting is on tuesday no wait wednesday at three", "The meeting is on Wednesday at three."),
         ("the budget is like you know around fifty thousand dollars", "The budget is around fifty thousand dollars."),
+        // A bare "no" between two of the same kind
+        ("book a table for five no six people at seven", "Book a table for six people at seven."),
+        ("come at eight thirty no eight fifteen", "Come at eight fifteen."),
+        ("the price is 200, no, 300 dollars", "The price is 300 dollars."),
+        ("see you on friday no on monday", "See you on Monday."),
+        ("there are no five star hotels", "There are no five star hotels."),
+        ("I have two and no more", "I have two and no more."),
         // Deleting a thought
         ("I hate this plan. Scratch that. I love this plan.", "I love this plan."),
         ("I hate this plan scratch that", ""),
@@ -57,6 +64,24 @@ import Testing
     ])
     func cleansEnglish(input: String, expected: String) {
         #expect(cleaner.clean(input, locale: english, style: .casual) == expected)
+    }
+
+    @Test func leavesUnclearCorrectionsForTheModel() {
+        let said = "we could go to that Japanese place or actually no the Italian one near the station"
+        let light = cleaner.clean(said, locale: english, leavesUnclearCorrections: true)
+        #expect(light.contains("Japanese place") && light.contains("the Italian one near the station"))
+        // A clear one is still applied.
+        #expect(
+            cleaner.clean("it's on tuesday no wait wednesday", locale: english, leavesUnclearCorrections: true)
+                == "It's on Wednesday.")
+    }
+
+    @Test func spokenNumbersMatchDigits() {
+        let faithful = AppleIntelligenceEditor.isFaithful
+        #expect(faithful("Come at 8:15.", "come at eight fifteen", .clear))
+        #expect(faithful("It costs $250 for 25 people.", "it costs two hundred and fifty for twenty five people", .clear))
+        #expect(faithful("The budget is $50,000.", "the budget is fifty thousand", .clear))
+        #expect(!faithful("Come at 8:45.", "come at eight fifteen", .clear))
     }
 
     @Test func keepsCommandsAsText() {
@@ -132,5 +157,15 @@ import Testing
     @Test func chineseFillers() {
         let zh = Locale(identifier: "zh_CN")
         #expect(cleaner.clean("呃，今天是星期六", locale: zh) == "今天是星期六")
+    }
+
+    @Test(arguments: [
+        ("remove the second chart no the third chart and send it", "remove the third chart and send it"),
+        ("use the blue logo, sorry, the orange logo", "use the orange logo"),
+        ("it wasn't the first time actually the second time", "it wasn't the first time actually the second time"),
+        ("there is the blue door no the red window", "there is the blue door no the red window"),
+    ])
+    func sameNounSaidAgainReplacesTheFirst(said: String, expected: String) {
+        #expect(TranscriptCleaner.applyLikeForLikeCorrections(said) == expected)
     }
 }

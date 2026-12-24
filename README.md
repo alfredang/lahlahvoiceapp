@@ -10,7 +10,7 @@ with an optional open model (Qwen3.5 through MLX) as the primary model or the fa
 | | Mac | iPhone |
 |---|---|---|
 | Works in | Any app, by pasting into the focused text field | Any app, through a custom keyboard |
-| Start dictating | Hold 🌐 Fn, double-tap it, or press Option+1 | Tap Speak on the keyboard |
+| Start dictating | Hold 🌐 Fn, double-tap it, or press Option+1 | Tap the mic on the keyboard |
 | Edit by voice | Option+2 on selected text | Not available |
 | Models | Apple Intelligence, Qwen3.5 2B, 4B or 9B; primary + fallback | Apple Intelligence, Qwen3.5 2B; primary + fallback |
 | Style | Automatic per app category | Chosen on the keyboard |
@@ -111,9 +111,11 @@ Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation 
 
 - iOS keyboards can't use the microphone, so the main app holds the audio session in the background.
   A Live Activity shows when it's open, audio between dictations is discarded, and it closes when idle.
-- App Review guideline 4.4.1 requires a keyboard to work for typing without Full Access, and says it
-  can't launch other apps. So it's a complete keyboard, and if no session is open, Speak explains how
-  to start one from the app, Control Center, the Action button or Siri.
+- With no session open, the keyboard's mic opens LahLah Voice, which turns the microphone on. Swipe
+  back and it's already listening. iOS has no public way to return to the previous app by itself.
+- App Review guideline 4.4.1 requires a keyboard to work for typing without Full Access, so it's a
+  complete keyboard. The same guideline says keyboards must not launch other apps; opening the
+  keyboard's own app is a grey area, so check it before each App Store submission.
 - Keyboard and app talk through an App Group and Darwin notifications (`SessionBridge`).
 
 ## Layout

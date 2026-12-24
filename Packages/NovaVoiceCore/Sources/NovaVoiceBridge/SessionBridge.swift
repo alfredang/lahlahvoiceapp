@@ -36,6 +36,8 @@ public final class SessionBridge: @unchecked Sendable {
         static let resultDate = "result.date"
         static let style = "keyboard.style"
         static let keyboardSeen = "keyboard.seen"
+        static let handoffAsked = "handoff.asked"
+        static let handoffReturned = "handoff.returned"
     }
 
     /// The session is treated as gone if the app stops updating this, for example if it was killed.
@@ -46,8 +48,12 @@ public final class SessionBridge: @unchecked Sendable {
     private let lock = NSLock()
     private var handlers: [String: [@Sendable () -> Void]] = [:]
 
-    private init() {
-        defaults = UserDefaults(suiteName: Self.appGroup)
+    private convenience init() {
+        self.init(defaults: UserDefaults(suiteName: Self.appGroup))
+    }
+
+    init(defaults: UserDefaults?) {
+        self.defaults = defaults
     }
 
     /// False if the App Group can't be reached, which for the keyboard means no Full Access.
@@ -103,10 +109,52 @@ public final class SessionBridge: @unchecked Sendable {
         return age < 60 ? text : nil
     }
 
+    // MARK: - Handoff
+
+    // With no session open, the mic key opens the app, which turns the microphone on. When the
+    // speaker is back in their chat, the keyboard starts listening without another tap.
+
+    /// The address the keyboard opens. The app ignores it unless the keyboard just asked, so a
+    /// web page can't turn the microphone on.
+    public static let handoffURL = URL(string: "lahlahvoice://dictate")!
+    private static let handoffLaunchWindow: TimeInterval = 20
+    private static let handoffLifetime: TimeInterval = 120
+
+    public func askForHandoff(now: Date = Date()) {
+        defaults?.set(false, forKey: Key.handoffReturned)
+        defaults?.set(now.timeIntervalSince1970, forKey: Key.handoffAsked)
+    }
+
+    /// For the app: whether the keyboard asked for this launch a moment ago.
+    public func wasJustAskedForHandoff(now: Date = Date()) -> Bool {
+        let age = now.timeIntervalSince1970 - (defaults?.double(forKey: Key.handoffAsked) ?? 0)
+        return age >= 0 && age < Self.handoffLaunchWindow
+    }
+
+    /// For the app: the speaker has left it to go back to their chat.
+    public func markHandoffReturned() {
+        guard let defaults, defaults.double(forKey: Key.handoffAsked) > 0 else { return }
+        defaults.set(true, forKey: Key.handoffReturned)
+        post(.stateChanged)
+    }
+
+    /// For the keyboard: true once, when it should start listening after a handoff.
+    public func takeReturnedHandoff(now: Date = Date()) -> Bool {
+        guard let defaults, defaults.bool(forKey: Key.handoffReturned) else { return false }
+        let age = now.timeIntervalSince1970 - defaults.double(forKey: Key.handoffAsked)
+        cancelHandoff()
+        return age >= 0 && age < Self.handoffLifetime
+    }
+
+    public func cancelHandoff() {
+        defaults?.removeObject(forKey: Key.handoffAsked)
+        defaults?.removeObject(forKey: Key.handoffReturned)
+    }
+
     // MARK: - Keyboard
 
     public var style: WritingStyle {
-        get { defaults?.string(forKey: Key.style).flatMap(WritingStyle.init) ?? .casual }
+        get { defaults?.string(forKey: Key.style).flatMap(WritingStyle.init) ?? .clear }
         set { defaults?.set(newValue.rawValue, forKey: Key.style) }
     }
 
