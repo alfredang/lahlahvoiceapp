@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { _electron } from "playwright-core";
+import { _electron, chromium } from "playwright-core";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const exe = process.argv[2];
@@ -29,18 +29,36 @@ const args = [
   "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
   `--use-file-for-fake-audio-capture=${path.join(root, "tests", "speech.wav")}`,
 ];
-const app = await _electron.launch({ args, ...(exe ? { executablePath: exe } : { cwd: root }), env: { ...process.env, LAHLAH_VOICE_USER_DATA: data } });
+const env = { ...process.env, LAHLAH_VOICE_USER_DATA: data };
 const errors = [];
-const mainWindow = async () => {
-  for (;;) {
-    const found = app.windows().find((w) => w.url().endsWith("index.html"));
+const isMain = (w) => w.url().endsWith("index.html");
+const waitFor = async (what, find) => {
+  for (let i = 0; i < 300; i++) {
+    const found = await find();
     if (found) return found;
     await new Promise((r) => setTimeout(r, 200));
   }
+  throw new Error(`${what} did not appear within a minute`);
 };
-const page = await mainWindow();
+let page, close;
+if (exe) {
+  // Start the installed app the way a person does and connect once it has loaded. Playwright's own Electron
+  // launcher attaches while an installed app's windows are still loading, and hangs on Windows.
+  const port = 9444;
+  const running = spawn(exe, [...args, `--remote-debugging-port=${port}`], { env, stdio: "inherit" });
+  await waitFor("The window", () =>
+    fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json()).then((all) => all.some((t) => t.url.endsWith("index.html")), () => false));
+  await new Promise((r) => setTimeout(r, 3000));
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  page = await waitFor("The page", () => browser.contexts().flatMap((c) => c.pages()).find(isMain));
+  close = async () => running.kill();
+} else {
+  const app = await _electron.launch({ args, cwd: root, env });
+  page = await waitFor("The window", () => app.windows().find(isMain));
+  close = () => app.evaluate(({ app }) => app.exit(0));
+}
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("console", (m) => (m.type() === "error" ? errors.push(m.text()) : console.log(`      ${m.text()}`)));
 
 try {
   await page.getByRole("heading", { name: "Say what you mean, in any app" }).waitFor();
@@ -87,7 +105,10 @@ try {
     fs.rmSync(out, { force: true });
     const target = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(root, "tests", "target.ps1"), out], { stdio: "inherit" });
     await page.waitForTimeout(6000);
-    const press = (action) => execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(root, "tests", "keys.ps1"), action], { stdio: "inherit" });
+    // Never block this process while the app records: Playwright pauses each new audio worklet until it answers,
+    // so a blocked test means an empty recording.
+    const press = (action) => new Promise((done) =>
+      spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(root, "tests", "keys.ps1"), action], { stdio: "inherit" }).on("exit", done));
     const typed = () => (fs.existsSync(out) ? fs.readFileSync(out, "utf8").replace(/^\uFEFF/, "") : "");
     const arrives = async (count) => {
       for (let i = 0; i < 120; i++) {
@@ -97,18 +118,24 @@ try {
       return false;
     };
     const before = "kept by the clipboard check";
-    await app.evaluate(({ clipboard }, value) => clipboard.writeText(value), before);
-    press("tap");
+    const shell = (command) => execFileSync("powershell", ["-NoProfile", "-STA", "-Command", command], { encoding: "utf8" }).trim();
+    shell(`Set-Clipboard -Value '${before}'`);
+    await press("tap");
     await page.waitForTimeout(6500);
     execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(root, "tests", "screen.ps1"), path.join(shots, "6-listening-pill.png")], { stdio: "inherit" });
-    press("tap");
+    await press("tap");
     check(await arrives(1), `tap to start and stop types into another app: ${JSON.stringify(typed())}`);
     await page.waitForTimeout(2500);
-    check((await app.evaluate(({ clipboard }) => clipboard.readText())) === before, "the clipboard is given back");
-    press("hold");
+    check(shell("Get-Clipboard -Raw") === before, "the clipboard is given back");
+    const pill = page.context().pages().find((w) => w.url().endsWith("hud.html"));
+    const held = press("hold");
+    await page.waitForTimeout(5000);
+    const label = await pill.locator("#label").textContent();
+    check(/Let go to finish/.test(label), `the pill knows the key is held: ${JSON.stringify(label)}`);
+    await held;
     check(await arrives(2), `hold to talk types into another app: ${JSON.stringify(typed())}`);
     await page.waitForTimeout(1500);
-    press("last");
+    await press("last");
     check(await arrives(3), "paste last dictation works");
     target.kill();
   }
@@ -118,7 +145,7 @@ try {
   console.error(error);
   await page.screenshot({ path: path.join(shots, "failure.png") }).catch(() => {});
 } finally {
-  await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  await close().catch(() => {});
 }
 console.log(failures.length ? `\n${failures.length} FAILED` : "\nALL PASSED");
 process.exit(failures.length ? 1 : 0);
