@@ -40,5 +40,9 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LahLah Voice listens while you dictate and turns your speech into text on this iPhone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>LahLah Voice recognises your speech on this iPhone to write your text.</string>
 </dict>
 </plist>

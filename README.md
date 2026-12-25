@@ -45,9 +45,10 @@ The Android code (voice keyboard, Gemini Nano) lives in its own repo:
 - **Wiki LLM and Planner:** their agent panels have a mic button that starts and stops hands-free
   dictation into the agent's terminal. It works over a local notification (`RemoteControl`) that's
   only accepted while one of those two apps is in front.
-- **Several languages at once:** choose a main language and up to two more, such as English and
-  Mandarin. Each dictation is written in the language you spoke, with no switching. In Singapore
-  and Malaysia, Mandarin is suggested alongside English.
+- **Several languages at once** (Mac and iPhone): choose a main language and up to two more, such as
+  English and Mandarin. Each dictation is written in the language you spoke, with no switching, and
+  can move between Mandarin and English. In Singapore and Malaysia, Mandarin is suggested alongside
+  English.
 - **Optional settings:** start and stop sounds, muting speakers while dictating, a "press enter" voice
   command, and spelling names from the text box you're writing in.
 
@@ -91,7 +92,11 @@ Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation 
 
 - **Language** (`SpeechEngine`): Apple's recognisers can't tell which language is being spoken, so
   one recogniser per chosen language hears the same audio, and the transcript they're most
-  confident in wins. A Chinese recogniser that wrote mostly Latin letters gives way to the others.
+  confident in wins. iOS runs only two at once ("Maximum number of recognizers reached"), so any
+  others hear a recording as soon as you stop, which takes a fraction of a second.
+- **Mandarin with another language:** the Mandarin recogniser hears English words but garbles whole
+  English sentences. Those stretches are taken from the English recogniser, by word times, and each
+  language is edited on its own so nothing gets translated.
   Test it with `swift run novavoice-eval --file a.aiff --languages en-SG,zh-CN`.
 - **Rules** (`TranscriptCleaner`) always run. They handle fillers, stutters, spoken corrections, lists
   and punctuation.
@@ -109,10 +114,15 @@ Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation 
 
 ### Why the iPhone app is built the way it is
 
-- iOS keyboards can't use the microphone, so the main app holds the audio session in the background.
-  A Live Activity shows when it's open, audio between dictations is discarded, and it closes when idle.
-- With no session open, the keyboard's mic opens LahLah Voice, which turns the microphone on. Swipe
-  back and it's already listening. iOS has no public way to return to the previous app by itself.
+- Dictation happens inside the keyboard, so you never leave your chat. iOS refuses a keyboard's own
+  audio engine, but lets a web view in the keyboard record with the app's microphone permission.
+  `WebMicrophone` is that web view: a few lines of local page that load nothing, whose sound goes
+  straight to Apple's recogniser. Apple doesn't document this, so test it on a real iPhone with
+  each new iOS.
+- If the microphone won't start there (Lockdown Mode, for example), the mic opens LahLah Voice, which
+  holds the audio session in the background. A Live Activity shows when it's open, audio between
+  dictations is discarded, and it closes when idle. iOS has no public way to return to the previous
+  app by itself, so the screen shows how: ◀ at the top left, or a swipe along the home bar.
 - App Review guideline 4.4.1 requires a keyboard to work for typing without Full Access, so it's a
   complete keyboard. The same guideline says keyboards must not launch other apps; opening the
   keyboard's own app is a grey area, so check it before each App Store submission.
@@ -175,13 +185,15 @@ On the 13 intent cases, Apple Intelligence, Qwen3.5 2B and Qwen3.5 4B all pass. 
 failed three, so it isn't offered.
 
 The iOS Simulator can't run speech recognition, and it can't run the Apple Intelligence model while
-the Mac's Apple Intelligence setting is off. Test the full keyboard flow on a real iPhone.
+the Mac's Apple Intelligence setting is off. Test the full keyboard flow on a real iPhone:
+a debug build launched with `-NVEvalKeyboard a.wav` plays clips from its Documents folder to its own
+keyboard and prints what was written.
 
 ## Known limits
 
-- Each dictation is written in one language. English words inside Mandarin speech are kept, but
-  Apple's Mandarin recogniser sometimes mishears them. Every extra language adds a recogniser, so
-  three is the limit.
+- English words inside Mandarin speech are kept, but Apple's Mandarin recogniser sometimes mishears
+  them. Languages that share an alphabet, such as English and Malay, can't be mixed in one dictation.
+  Every extra language adds a recogniser, so three is the limit.
 - Very short phrases (one or two words) can be heard in the wrong language. The main language
   wins close calls.
 - Note taking records the microphone only. It doesn't capture system audio from calls.

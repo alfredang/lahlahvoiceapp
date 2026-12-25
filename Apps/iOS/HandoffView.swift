@@ -2,8 +2,9 @@ import NovaVoiceCore
 import SwiftUI
 import UIKit
 
-/// Shown when the keyboard's mic opens the app. iOS keyboards can't use the microphone, so the app
-/// turns it on here, and the speaker swipes back to their chat, where the keyboard is listening.
+/// Shown when the keyboard's mic has to open the app: to ask for the microphone the first time, or
+/// because the keyboard can't record (Lockdown Mode). iOS has no way for an app to send people back
+/// to where they were, so this points at the two ways iOS gives them.
 struct HandoffView: View {
     @Environment(VoiceSession.self) private var session
     @State private var slides = false
@@ -39,14 +40,16 @@ struct HandoffView: View {
             Button("Stay in LahLah Voice") { session.isHandingOff = false }
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Brand.muted)
-
-            if session.isOpen, session.lastFailure == nil { swipeHint }
         }
         .padding(.horizontal, 28)
-        .padding(.bottom, 12)
+        .padding(.bottom, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topLeading) { if isReady { backLinkHint } }
+        .overlay(alignment: .bottom) { if isReady { swipeHint } }
         .background(Brand.sand)
     }
+
+    private var isReady: Bool { session.isOpen && session.lastFailure == nil }
 
     private var title: String {
         if session.lastFailure != nil { return "The microphone didn't start" }
@@ -56,20 +59,32 @@ struct HandoffView: View {
     private var detail: String {
         if let failure = session.lastFailure { return failure }
         return session.isOpen
-            ? "Swipe right along the bottom edge to go back. The keyboard starts listening, so just talk."
+            ? "Tap ◀ at the top left to go back, or swipe right on the bar at the very bottom. The keyboard starts listening, so just talk."
             : "This takes a moment the first time."
     }
 
+    /// Points at the "◀ WhatsApp" link that iOS puts in the status bar.
+    private var backLinkHint: some View {
+        Image(systemName: "arrow.up")
+            .font(.title2.bold())
+            .foregroundStyle(Brand.ember)
+            .offset(y: slides ? 0 : 12)
+            .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: slides)
+            .padding(.leading, 44)
+            .padding(.top, 4)
+            .onAppear { slides = true }
+            .accessibilityHidden(true)
+    }
+
+    /// Runs along the home bar itself, where the swipe has to be. Higher up, iOS ignores it.
     private var swipeHint: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "hand.point.up.left.fill")
-            Image(systemName: "arrow.right")
-        }
-        .font(.title2)
-        .foregroundStyle(Brand.ember)
-        .offset(x: slides ? 70 : -70)
-        .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false), value: slides)
-        .onAppear { slides = true }
-        .accessibilityHidden(true)
+        Image(systemName: "arrow.right")
+            .font(.title3.bold())
+            .foregroundStyle(Brand.ember)
+            .offset(x: slides ? 60 : -60)
+            .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false), value: slides)
+            .offset(y: 14)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

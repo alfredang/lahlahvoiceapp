@@ -148,7 +148,11 @@ public struct AppleIntelligenceEditor: Sendable {
         let language = Self.languageName(locale).map {
             " The dictation is in \($0). Write the result in \($0), never in English."
         } ?? ""
-        let prompt = "\(task)\(language)\(vocabulary)\n\nDICTATION:\n\(text)"
+        let borrowed = Self.borrowedWords(in: text, locale: locale)
+        let keep =
+            borrowed.isEmpty
+            ? "" : " Leave these English words in English: \(borrowed.joined(separator: ", "))."
+        let prompt = "\(task)\(language)\(keep)\(vocabulary)\n\nDICTATION:\n\(text)"
 
         if engine == .localModel, let localModel {
             // Open models have no structured output here, so the reply is cleaned of labels,
@@ -160,7 +164,8 @@ public struct AppleIntelligenceEditor: Sendable {
                     instructions: instructions, prompt: request,
                     maxTokens: max(256, text.count / 2))
                 let output = Self.withoutRecitedDictionary(Self.plainReply(reply), dictionary)
-                return Self.isFaithful(output, to: text, style: style) ? output : nil
+                return Self.isFaithful(output, to: text, style: style)
+                    && Self.keepsBorrowedWords(output, from: text, locale: locale) ? output : nil
             } catch {
                 #if DEBUG
                 print("Local model failed:", error)
@@ -178,7 +183,9 @@ public struct AppleIntelligenceEditor: Sendable {
             let reply = try await Self.respond(instructions: instructions, prompt: prompt)
             let output = Self.withoutRecitedDictionary(
                 reply.trimmingCharacters(in: .whitespacesAndNewlines), dictionary)
-            let faithful = Self.isFaithful(output, to: text, style: style)
+            let faithful =
+                Self.isFaithful(output, to: text, style: style)
+                && Self.keepsBorrowedWords(output, from: text, locale: locale)
             #if DEBUG
             if !faithful { print("Rejected as unfaithful:", output) }
             #endif
@@ -424,6 +431,23 @@ public struct AppleIntelligenceEditor: Sendable {
         let kept = inputWords.filter { outputSet.contains($0) }.count
         // Clear rewrites drop thinking-aloud words, so less of the speech survives word for word.
         return Double(kept) / Double(inputWords.count) >= (style == .clear ? 0.3 : 0.5)
+    }
+
+    /// English words in Chinese or Japanese speech, such as "meeting" in "我明天要去 meeting".
+    static func borrowedWords(in text: String, locale: Locale) -> [String] {
+        guard ["zh", "yue", "ja"].contains(locale.language.languageCode?.identifier ?? "") else { return [] }
+        return text.split { !$0.isASCII || !($0.isLetter || $0 == "'" || $0 == "-") }
+            .map(String.init).filter { $0.count > 1 }
+    }
+
+    /// Whether those words are still there. The model may fix a misheard one ("deatline"), so
+    /// they're counted, not compared. It also mustn't pad a short message with new characters.
+    static func keepsBorrowedWords(_ output: String, from input: String, locale: Locale) -> Bool {
+        guard ["zh", "yue", "ja"].contains(locale.language.languageCode?.identifier ?? "") else { return true }
+        guard borrowedWords(in: output, locale: locale).count >= borrowedWords(in: input, locale: locale).count
+        else { return false }
+        let said = contentWords(input)
+        return said.count > 8 || Set(contentWords(output)).isSubset(of: Set(said))
     }
 
     /// Models sometimes return the whole text twice. That only stands if the speaker really

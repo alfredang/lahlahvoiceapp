@@ -9,7 +9,7 @@ settings:
   base:
     DEVELOPMENT_TEAM: GU9WTSTX9M
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "10"
+    CURRENT_PROJECT_VERSION: "11"
     SWIFT_VERSION: "5.10"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 packages:
@@ -99,6 +99,8 @@ targets:
     dependencies:
       - package: NovaVoiceCore
         product: NovaVoiceBridge
+      # Speech recognition and editing, so dictation stays in the keyboard.
+      - package: NovaVoiceCore
     info:
       path: Extensions/Keyboard/Info.plist
       properties:
@@ -114,6 +116,8 @@ targets:
             RequestsOpenAccess: true
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+        NSMicrophoneUsageDescription: LahLah Voice listens while you dictate and turns your speech into text on this iPhone.
+        NSSpeechRecognitionUsageDescription: LahLah Voice recognises your speech on this iPhone to write your text.
     settings:
       base:
         PRODUCT_NAME: NovaVoiceKeyboard

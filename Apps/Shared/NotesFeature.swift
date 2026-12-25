@@ -66,7 +66,7 @@ final class NoteRecorder {
         var note = VoiceNote(title: "Voice note", transcript: text, durationSeconds: duration)
         // Tidy the rambling first, like dictation, then summarise the tidy version.
         let cleaned = await DictationPipeline().process(
-            raw: text, style: .clear, category: .documents, locale: locale,
+            transcript: heard, style: .clear, category: .documents, fallbackLocale: locale,
             dictionary: store.dictionary, snippets: [],
             useAppleIntelligence: store.settings.useAppleIntelligence,
             personalContext: PersonalContext.instructions(

@@ -270,14 +270,13 @@ struct SetupView: View {
             } header: {
                 Text("Set up")
             } footer: {
-                Text("Full Access only lets the keyboard reach the LahLah Voice app on this iPhone. Your speech and text aren't sent anywhere, and typing works without it.")
+                Text("Full Access lets the keyboard use the microphone and your LahLah Voice settings. Your speech and text aren't sent anywhere, and typing works without it.")
             }
 
             Section("How it works") {
                 Label("In WhatsApp, Telegram, ChatGPT or any other app, switch to the LahLah Voice keyboard and tap the mic.", systemImage: "1.circle")
-                Label("The first time, LahLah Voice opens to turn the microphone on. Swipe back to your chat.", systemImage: "2.circle")
-                Label("Talk naturally, then tap the tick. What you meant appears, clearly written.", systemImage: "3.circle")
-                Label("The microphone stays ready for a few minutes, so the next mic tap starts straight away.", systemImage: "4.circle")
+                Label("Talk naturally in any language you chose, then tap the tick. What you meant appears, clearly written.", systemImage: "2.circle")
+                Label("If iOS won't let the keyboard listen, the mic opens LahLah Voice instead. Tap ◀ at the top left to go back, and just talk.", systemImage: "3.circle")
             }
 
             Section("Your keyboard") {

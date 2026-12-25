@@ -12,6 +12,8 @@ final class KeyboardModel {
     var layer: Layer = .letters
     var shift: Shift = .once
     var sessionState: SessionState = .inactive
+    /// The mic was tapped and the microphone is still turning on.
+    var isStarting = false
     var level: Float = 0
     var hint: String?
     var style: WritingStyle = .clear
@@ -98,6 +100,23 @@ struct KeyboardView: View {
     // MARK: - Voice bar
 
     @ViewBuilder private var voiceBar: some View {
+        if model.isStarting {
+            HStack(spacing: 12) {
+                roundButton("xmark", label: "Cancel", background: controlColor, foreground: .primary, action: model.cancelTapped)
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Turning on the mic…").font(.subheadline.weight(.medium))
+                }
+                .frame(maxWidth: .infinity)
+                Color.clear.frame(width: barHeight + 12, height: barHeight)
+            }
+            .frame(height: barHeight)
+        } else {
+            sessionBar
+        }
+    }
+
+    @ViewBuilder private var sessionBar: some View {
         switch model.sessionState {
         case .listening:
             HStack(spacing: 12) {

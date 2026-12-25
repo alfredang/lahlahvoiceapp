@@ -52,6 +52,80 @@ import Testing
         #expect(index == 1)
     }
 
+    @Test @MainActor func historyFromTheKeyboardIsCollectedOnce() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = NovaStore(directory: folder)
+        let inbox = folder.appending(path: "Inbox")
+        NovaStore.leaveForApp(DictationRecord(raw: "你好", final: "你好。", durationSeconds: 1, usedAppleIntelligence: true), in: inbox)
+        store.collectFromKeyboard(in: inbox)
+        store.collectFromKeyboard(in: inbox)
+        #expect(store.history.map(\.final) == ["你好。"])
+    }
+
+    @Test func partsJoinWithoutAGapAfterChinesePunctuation() {
+        #expect(DictationPipeline.joined(["好的。", "Can you come?", "谢谢。"]) == "好的。Can you come? 谢谢。")
+    }
+
+    @Test func languageWithoutConfidenceWinsOnlyOverGuesses() {
+        let malay = Locale(identifier: "ms_MY")
+        // Malay comes from the older recogniser, which gives no confidence.
+        let spokenMalay = SpeechEngine.bestIndex([
+            (english, "Say ya nuck pergi kay pay jabat.", Score(total: 0.2 * 7, words: 7)),
+            (malay, "Saya hendak pergi ke pejabat sekarang.", Score()),
+        ])
+        #expect(spokenMalay == 1)
+        let spokenEnglish = SpeechEngine.bestIndex([
+            (english, "I will go to the office now.", Score(total: 0.93 * 7, words: 7)),
+            (malay, "Ai wil go tu di ofis nau.", Score()),
+        ])
+        #expect(spokenEnglish == 0)
+    }
+
+    // MARK: - Changing language between sentences
+
+    /// Words spread evenly over a sentence, all heard with the same confidence.
+    private func sentence(_ words: [String], _ start: Double, _ end: Double, _ sure: Double) -> SpeechEngine.Heard {
+        let step = (end - start) / Double(words.count)
+        return SpeechEngine.Heard(
+            start: start, end: end,
+            words: words.enumerated().map { index, word in
+                SpeechEngine.Word(
+                    text: word, start: start + Double(index) * step,
+                    end: start + Double(index + 1) * step, score: Score(total: sure, words: 1))
+            })
+    }
+
+    private func candidate(_ locale: Locale, _ results: [SpeechEngine.Heard]) -> SpeechEngine.Candidate {
+        let words = results.flatMap(\.words)
+        return SpeechEngine.Candidate(
+            locale: locale, text: words.map(\.text).joined(),
+            score: words.reduce(Score()) { $0 + $1.score }, results: results)
+    }
+
+    @Test func eachSentenceKeepsItsLanguage() {
+        let parts = SpeechEngine.parts(of: [
+            candidate(english, [
+                sentence(["Thanks ", "for ", "coming."], 0, 2, 0.95),
+                sentence([" Well ", "me ", "sian."], 2.5, 5, 0.2),
+            ]),
+            candidate(mandarin, [
+                sentence(["Thanks ", "foll ", "coming."], 0, 2, 0.75),
+                sentence(["我们", "先", "讨论。"], 2.5, 5, 0.98),
+            ]),
+        ])
+        #expect(parts.map(\.text) == ["Thanks for coming.", "我们先讨论。"])
+        #expect(parts.map(\.locale) == [english, mandarin])
+    }
+
+    @Test func englishWordsStayInsideAMandarinSentence() {
+        let parts = SpeechEngine.parts(of: [
+            candidate(english, [sentence(["Wo ", "yao ", "meeting."], 0, 3, 0.2)]),
+            candidate(mandarin, [sentence(["我", "要去 ", "meeting。"], 0, 3, 0.97)]),
+        ])
+        #expect(parts.map(\.text) == ["我要去 meeting。"])
+    }
+
     // MARK: - Default languages
 
     @Test func suggestsDeviceLanguagesAndMandarinInSingapore() {
@@ -123,6 +197,16 @@ import Testing
     @Test func chineseCountsEachCharacter() {
         #expect(AppleIntelligenceEditor.contentWords("我今天要send") == ["我", "今", "天", "要", "send"])
         #expect(AppleIntelligenceEditor.contentWords("三杯") == ["3", "杯"])
+    }
+
+    @Test func borrowedEnglishWordsStay() {
+        let said = "我明天要去 meeting，你可以帮我 book 一个 room 吗？"
+        #expect(AppleIntelligenceEditor.borrowedWords(in: said, locale: mandarin) == ["meeting", "book", "room"])
+        #expect(!AppleIntelligenceEditor.keepsBorrowedWords("我明天要去会议，你能帮我订一个房间吗？", from: said, locale: mandarin))
+        #expect(AppleIntelligenceEditor.keepsBorrowedWords("我明天要去 meeting，你能帮我 book 一个 room 吗？", from: said, locale: mandarin))
+        // Short messages gain nothing but punctuation.
+        #expect(!AppleIntelligenceEditor.keepsBorrowedWords("你现在在哪里？", from: "你在哪里", locale: mandarin))
+        #expect(AppleIntelligenceEditor.keepsBorrowedWords("你在哪里？", from: "你在哪里", locale: mandarin))
     }
 
     @Test func languageNames() {

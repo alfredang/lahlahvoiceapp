@@ -369,13 +369,14 @@ final class DictationController {
         if command {
             await applyCommand(raw, locale: locale)
         } else {
-            await applyDictation(raw, locale: locale, duration: duration)
+            await applyDictation(transcript, locale: locale, duration: duration)
         }
         phase = .idle
         hud.update()
     }
 
-    private func applyDictation(_ raw: String, locale: Locale, duration: Double) async {
+    private func applyDictation(_ transcript: Transcript, locale: Locale, duration: Double) async {
+        let raw = transcript.text
         guard !raw.isEmpty else { return showMessage("Didn't catch that") }
 
         let settings = store.settings
@@ -389,8 +390,8 @@ final class DictationController {
         var order = settings.engineOrder
         if localModel == nil, !order.contains(.appleIntelligence) { order.append(.appleIntelligence) }
         let result = await DictationPipeline(localModel: localModel, order: order).process(
-            raw: command.0, style: style, category: category,
-            locale: locale, dictionary: store.dictionary, snippets: store.snippets,
+            transcript: command.1 ? Transcript(text: command.0, locale: locale) : transcript,
+            style: style, category: category, fallbackLocale: locale, dictionary: store.dictionary, snippets: store.snippets,
             useAppleIntelligence: settings.useAppleIntelligence, contextTerms: contextTerms,
             personalContext: PersonalContext.instructions(
                 notes: settings.personalNotes, writingSample: settings.writingSample,

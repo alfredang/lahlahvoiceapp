@@ -1,4 +1,8 @@
 import AppIntents
+import AVFoundation
+#if DEBUG
+import MediaPlayer
+#endif
 import NovaVoiceCore
 import SwiftUI
 
@@ -26,6 +30,7 @@ struct NovaVoiceApp: App {
                 }
                 .onChange(of: scenePhase) {
                     if scenePhase == .background { session.finishHandoff() }
+                    if scenePhase == .active { session.store.collectFromKeyboard() }
                 }
                 #if DEBUG
                 .task { await DebugEvaluation.runIfRequested() }
@@ -125,6 +130,7 @@ enum DebugEvaluation {
         freopen(output.path, "w", stdout)
         setbuf(stdout, nil)
         let locale = Locale(identifier: "en_US")
+        UIApplication.shared.isIdleTimerDisabled = true
         if arguments.contains("-NVEval") || arguments.contains("-NVEvalClear") {
             let report = await IntentEvaluation.run(
                 locale: locale, style: arguments.contains("-NVEvalClear") ? .clear : .casual)
@@ -152,21 +158,126 @@ enum DebugEvaluation {
             print("ENDED:", bridge.state)
             exit(0)
         }
+        if let index = arguments.firstIndex(of: "-NVEvalKeyboard"), arguments.count > index + 1 {
+            await KeyboardCheck.run(playing: Array(arguments[(index + 1)...]))
+            exit(0)
+        }
+        if arguments.contains("-NVEvalLanguages") {
+            await reportLanguages()
+            exit(0)
+        }
         if let index = arguments.firstIndex(of: "-NVEvalFile"), arguments.count > index + 1 {
-            do {
-                let raw = try await SpeechEngine().transcribe(
-                    file: URL(fileURLWithPath: arguments[index + 1]), locale: locale)
-                print("HEARD:", raw)
-                let result = await DictationPipeline().process(
-                    raw: raw, style: .casual, locale: locale, dictionary: [], snippets: [],
-                    useAppleIntelligence: true)
-                print("FINAL:", result.text)
-                print("AI:", result.usedAppleIntelligence)
-            } catch {
-                print("ERROR:", error)
+            // Several files may follow, by name in Documents. Heard with the saved languages.
+            let store = VoiceSession.shared.store
+            let locales = await SpeechEngine.locales(for: store.settings)
+            print("LISTENING FOR:", locales.map(\.identifier).joined(separator: ", "))
+            for name in arguments[(index + 1)...] {
+                print("\n== \(name)")
+                do {
+                    let start = Date()
+                    let transcript = try await SpeechEngine().transcribe(
+                        file: URL.documentsDirectory.appending(path: name), locales: locales)
+                    print("LANGUAGE:", transcript.parts.map(\.locale.identifier).joined(separator: " + "))
+                    print("HEARD:", transcript.text, String(format: "(%.1fs)", -start.timeIntervalSinceNow))
+                    let result = await DictationPipeline().process(
+                        transcript: transcript, style: store.settings.defaultStyle,
+                        fallbackLocale: locale, dictionary: [], snippets: [],
+                        useAppleIntelligence: true)
+                    print("FINAL:", result.text, String(format: "(%.1fs)", -start.timeIntervalSinceNow))
+                    print("AI:", result.usedAppleIntelligence)
+                } catch {
+                    print("ERROR:", error)
+                }
             }
             exit(0)
         }
+    }
+
+    /// What this iPhone is set to listen for, and which speech models it has.
+    @MainActor private static func reportLanguages() async {
+        let store = VoiceSession.shared.store
+        let folder = NovaStore.defaultDirectory()
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        print("FOLDER EXISTS:", FileManager.default.fileExists(atPath: folder.path), files.sorted())
+        print("IPHONE LANGUAGES:", Locale.preferredLanguages, "REGION:", Locale.current.region?.identifier ?? "-")
+        print("MAIN:", store.settings.localeIdentifier, "ALSO:", store.settings.extraLocaleIdentifiers)
+        print("STYLE:", store.settings.defaultStyle.rawValue, "HISTORY COUNT:", store.history.count)
+        for identifier in [store.settings.localeIdentifier] + store.settings.extraLocaleIdentifiers + ["zh-CN"] {
+            guard let locale = await SpeechEngine.bestLocale(for: Locale(identifier: identifier)) else {
+                print(identifier, "-> not supported")
+                continue
+            }
+            print(identifier, "->", locale.identifier, "installed:", await SpeechEngine.isInstalled(locale))
+        }
+        print("APPLE INTELLIGENCE:", AppleIntelligenceEditor.status.title)
+    }
+}
+
+/// `-NVEvalKeyboard <clips>`: the real keyboard in a real text box. It taps its own mic while the
+/// iPhone plays each clip, and the text box's contents are printed.
+@MainActor private enum KeyboardCheck {
+    /// A text box that asks for the LahLah Voice keyboard, whichever one was used last.
+    final class Box: UITextView {
+        override var textInputMode: UITextInputMode? {
+            UITextInputMode.activeInputModes.first {
+                ($0.value(forKey: "identifier") as? String)?.hasPrefix("com.tertiaryinfotech.novavoice") == true
+            } ?? super.textInputMode
+        }
+    }
+
+    static func run(playing clips: [String]) async {
+        let shared = UserDefaults(suiteName: SessionBridge.appGroup)
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
+        else { return print("no window") }
+        let window = UIWindow(windowScene: scene)
+        let controller = UIViewController()
+        controller.view.backgroundColor = .white
+        let box = Box(frame: CGRect(x: 20, y: 120, width: 340, height: 200))
+        box.font = .systemFont(ofSize: 20)
+        controller.view.addSubview(box)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        // Must mix, or playing a clip would silence the keyboard's recording.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        // Loud enough to hear itself, and put back afterwards.
+        let volume = AVAudioSession.sharedInstance().outputVolume
+        let control = MPVolumeView(frame: CGRect(x: 20, y: 60, width: 300, height: 40))
+        controller.view.addSubview(control)
+        try? await Task.sleep(for: .milliseconds(500))
+        let slider = control.subviews.compactMap { $0 as? UISlider }.first
+        slider?.setValue(0.6, animated: false)
+        try? await Task.sleep(for: .milliseconds(500))
+        print("VOLUME:", volume, "->", AVAudioSession.sharedInstance().outputVolume)
+        for clip in clips {
+            let url = URL.documentsDirectory.appending(path: clip)
+            guard let player = try? AVAudioPlayer(contentsOf: url) else { print("no clip", clip); continue }
+            box.text = ""
+            shared?.removeObject(forKey: "debug.log")
+            shared?.removeObject(forKey: "debug.done")
+            shared?.set(player.duration + 1, forKey: "debug.dictate")
+            box.becomeFirstResponder()
+            var played = false
+            for _ in 0..<450 {
+                try? await Task.sleep(for: .milliseconds(100))
+                if !played, shared?.string(forKey: "debug.log")?.contains("listening") == true {
+                    played = true
+                    player.volume = 1
+                    player.play()
+                }
+                if shared?.bool(forKey: "debug.done") == true { break }
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            print("\n== \(clip)")
+            print(shared?.string(forKey: "debug.log") ?? "the keyboard didn't run")
+            print("TEXT BOX:", box.text ?? "")
+            box.resignFirstResponder()
+            try? await Task.sleep(for: .seconds(1))
+        }
+        shared?.removeObject(forKey: "debug.dictate")
+        slider?.setValue(volume, animated: false)
+        try? await Task.sleep(for: .milliseconds(500))
+        window.isHidden = true
     }
 }
 #endif

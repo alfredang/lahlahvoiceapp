@@ -241,13 +241,6 @@ final class VoiceSession {
         // Written in whichever of the speaker's languages was heard best.
         let transcript = await speech.finishTranscript()
         let raw = transcript.text
-        let chosen: Locale
-        if let heard = transcript.locale {
-            chosen = heard
-        } else {
-            chosen = await locales().first ?? Locale(identifier: store.settings.localeIdentifier)
-        }
-
         var text = ""
         if !raw.isEmpty {
             // The keyboard's chosen style applies to its dictation, and the default applies in the app.
@@ -260,8 +253,10 @@ final class VoiceSession {
             if localModel == nil, !order.contains(.appleIntelligence) { order.append(.appleIntelligence) }
             let pipeline = DictationPipeline(localModel: localModel, order: order)
             let result = await pipeline.process(
-                raw: raw, style: style, locale: chosen, dictionary: store.dictionary,
-                snippets: store.snippets, useAppleIntelligence: store.settings.useAppleIntelligence)
+                transcript: transcript, style: style,
+                fallbackLocale: Locale(identifier: store.settings.localeIdentifier),
+                dictionary: store.dictionary, snippets: store.snippets,
+                useAppleIntelligence: store.settings.useAppleIntelligence)
             text = result.text
             if !text.isEmpty {
                 store.record(

@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 public final class NovaStore {
-    public static let appGroup = "group.com.tertiaryinfotech.novavoice"
+    public nonisolated static let appGroup = "group.com.tertiaryinfotech.novavoice"
     public static let historyLimit = 1000
 
     public var settings = NovaSettings() { didSet { save(settings, to: "settings") } }
@@ -30,7 +30,7 @@ public final class NovaStore {
         loading = false
     }
 
-    public static func defaultDirectory() -> URL {
+    public nonisolated static func defaultDirectory() -> URL {
         // Only iOS shares data with a keyboard. On macOS, asking for a group container the app
         // isn't entitled to creates one anyway and can trigger a privacy prompt.
         #if os(iOS)
@@ -53,6 +53,40 @@ public final class NovaStore {
         history.insert(record, at: 0)
         if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
         save(history, to: "history")
+    }
+
+    // The keyboard dictates in its own process. It leaves each dictation as a file for the app to
+    // add, because two processes writing the same history would lose entries.
+
+    private static var inbox: URL { defaultDirectory().appending(path: "Inbox", directoryHint: .isDirectory) }
+
+    /// For the keyboard: hands a dictation to the app's history.
+    public nonisolated static func leaveForApp(_ record: DictationRecord, in folder: URL? = nil) {
+        let folder = folder ?? defaultDirectory().appending(path: "Inbox", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(record) else { return }
+        #if os(iOS)
+        let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        #else
+        let options: Data.WritingOptions = .atomic
+        #endif
+        try? data.write(to: folder.appending(path: "\(record.id.uuidString).json"), options: options)
+    }
+
+    /// For the app: adds what the keyboard left, oldest first.
+    public func collectFromKeyboard(in folder: URL? = nil) {
+        let folder = folder ?? Self.inbox
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        var records: [DictationRecord] = []
+        for file in files where file.pathExtension == "json" {
+            if let data = try? Data(contentsOf: file),
+                let record = try? JSONDecoder().decode(DictationRecord.self, from: data)
+            {
+                records.append(record)
+            }
+            try? FileManager.default.removeItem(at: file)
+        }
+        for item in records.sorted(by: { $0.date < $1.date }) { record(item) }
     }
 
     public func deleteHistory(_ record: DictationRecord) {

@@ -137,6 +137,43 @@ public struct DictationPipeline: Sendable {
         editor = AppleIntelligenceEditor(localModel: localModel, order: order)
     }
 
+    /// Speech that changed language between sentences is edited one language at a time, so the
+    /// model never has to choose between them. Most dictations are a single part.
+    public func process(
+        transcript: Transcript, style: WritingStyle, category: AppCategory? = nil,
+        fallbackLocale: Locale, dictionary: [DictionaryEntry], snippets: [Snippet],
+        useAppleIntelligence: Bool, contextTerms: [String] = [], personalContext: String = ""
+    ) async -> DictationResult {
+        guard transcript.parts.count > 1 else {
+            return await process(
+                raw: transcript.text, style: style, category: category,
+                locale: transcript.locale ?? fallbackLocale, dictionary: dictionary,
+                snippets: snippets, useAppleIntelligence: useAppleIntelligence,
+                contextTerms: contextTerms, personalContext: personalContext)
+        }
+        var texts: [String] = []
+        var usedAI = false
+        for part in transcript.parts {
+            let result = await process(
+                raw: part.text, style: style, category: category, locale: part.locale,
+                dictionary: dictionary, snippets: snippets,
+                useAppleIntelligence: useAppleIntelligence, contextTerms: contextTerms,
+                personalContext: personalContext)
+            if !result.text.isEmpty { texts.append(result.text) }
+            usedAI = usedAI || result.usedAppleIntelligence
+        }
+        return DictationResult(
+            raw: transcript.text, text: Self.joined(texts), usedAppleIntelligence: usedAI)
+    }
+
+    /// Chinese punctuation already carries its own space.
+    static func joined(_ texts: [String]) -> String {
+        texts.reduce(into: "") { result, text in
+            if let last = result.last, !"，。！？；：、".contains(last) { result += " " }
+            result += text
+        }
+    }
+
     public func process(
         raw: String, style: WritingStyle, category: AppCategory? = nil, locale: Locale,
         dictionary: [DictionaryEntry], snippets: [Snippet], useAppleIntelligence: Bool,

@@ -79,7 +79,8 @@ public final class AudioCapture: @unchecked Sendable {
         #endif
     }
 
-    private static func level(of buffer: AVAudioPCMBuffer) -> Float {
+    /// How loud a buffer is, 0...1, for the waveform.
+    public static func level(of buffer: AVAudioPCMBuffer) -> Float {
         guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
         var sum: Float = 0
         let count = Int(buffer.frameLength)

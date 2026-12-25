@@ -71,11 +71,12 @@ struct Eval {
             let transcript = try await SpeechEngine().transcribe(file: url, locales: locales)
             let raw = transcript.text
             let chosen = transcript.locale ?? locales[0]
-            print("LANGUAGE:", chosen.identifier,
+            print("LANGUAGE:", transcript.parts.map(\.locale.identifier).joined(separator: " + "),
                   String(format: "(%.1fs)", Date().timeIntervalSince(start)))
             print("HEARD:", raw)
+            let style: WritingStyle = arguments.contains("--clear") ? .clear : .casual
             let result = await pipeline.process(
-                raw: raw, style: .casual, locale: chosen, dictionary: [], snippets: [],
+                transcript: transcript, style: style, fallbackLocale: chosen, dictionary: [], snippets: [],
                 useAppleIntelligence: true)
             print("FINAL:", result.text)
             print("Used \(engine):", result.usedAppleIntelligence)
