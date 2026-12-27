@@ -7,14 +7,14 @@ with an optional open model (Qwen3.5 through MLX) as the primary model or the fa
 
 ![LahLah Voice on the Mac](screenshot.png)
 
-| | Mac | iPhone |
+| | Mac | iPhone and iPad |
 |---|---|---|
 | Works in | Any app, by pasting into the focused text field | Any app, through a custom keyboard |
 | Start dictating | Hold 🌐 Fn, double-tap it, or press Option+1 | Tap the mic on the keyboard |
 | Edit by voice | Option+2 on selected text | Not available |
 | Models | Apple Intelligence, Qwen3.5 2B, 4B or 9B; primary + fallback | Apple Intelligence, Qwen3.5 2B; primary + fallback |
 | Style | Automatic per app category | Chosen on the keyboard |
-| Distribution | DMG on the [releases page](https://github.com/alfredang/lahlahvoiceapp/releases/latest) | App Store |
+| Distribution | DMG on the [releases page](https://github.com/alfredang/lahlahvoiceapp/releases/latest) | [App Store](https://apps.apple.com/app/id6831292594) |
 
 There is also a [Windows app](#windows-app) in `windows/`, and an Android app on
 [Google Play](https://play.google.com/store/apps/details?id=sg.com.tertiarycourses.lahlahvoice).
@@ -45,7 +45,7 @@ The Android code (voice keyboard, Gemini Nano) lives in its own repo:
 - **Wiki LLM and Planner:** their agent panels have a mic button that starts and stops hands-free
   dictation into the agent's terminal. It works over a local notification (`RemoteControl`) that's
   only accepted while one of those two apps is in front.
-- **Several languages at once** (Mac and iPhone): choose a main language and up to two more, such as
+- **Several languages at once** (Mac, iPhone and iPad): choose a main language and up to two more, such as
   English and Mandarin. Each dictation is written in the language you spoke, with no switching, and
   can move between Mandarin and English. In Singapore and Malaysia, Mandarin is suggested alongside
   English.
@@ -136,7 +136,7 @@ Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation 
 | `Packages/NovaVoiceCore/Sources/NovaVoiceBridge` | Keyboard-to-app link, kept small for the keyboard's memory limit |
 | `Packages/NovaVoiceCore/Sources/NovaVoiceLocalModel` | Open Qwen3.5 models through MLX, linked by the apps only |
 | `Apps/macOS` | Main window, global hotkeys, overlay pill, pasting |
-| `Apps/iOS` | iPhone app and voice session |
+| `Apps/iOS` | iPhone and iPad app, and voice session |
 | `Apps/Shared` | Brand styling and screens used by both apps |
 | `Extensions/Keyboard`, `Extensions/Widgets` | Keyboard, Control Center button, Live Activity |
 | `windows` | Windows app (Electron, TypeScript) |
@@ -197,7 +197,7 @@ keyboard and prints what was written.
 - Very short phrases (one or two words) can be heard in the wrong language. The main language
   wins close calls.
 - Note taking records the microphone only. It doesn't capture system audio from calls.
-- Understanding intent needs Apple Intelligence (iPhone 15 Pro or later, or an Apple silicon Mac).
+- Understanding intent needs Apple Intelligence (iPhone 15 Pro or later, an iPad with an M1 or A17 Pro chip or later, or an Apple silicon Mac).
   Other devices get the rule-based cleanup, which is English-focused.
 - iOS can rate-limit the on-device model for apps in the background. With Qwen as the fallback the
   open model takes over; without it, dictation uses the rules.

@@ -67,7 +67,7 @@ struct HandoffView: View {
     private var backLinkHint: some View {
         Image(systemName: "arrow.up")
             .font(.title2.bold())
-            .foregroundStyle(Brand.ember)
+            .foregroundStyle(Brand.accent)
             .offset(y: slides ? 0 : 12)
             .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: slides)
             .padding(.leading, 44)
@@ -80,7 +80,7 @@ struct HandoffView: View {
     private var swipeHint: some View {
         Image(systemName: "arrow.right")
             .font(.title3.bold())
-            .foregroundStyle(Brand.ember)
+            .foregroundStyle(Brand.accent)
             .offset(x: slides ? 60 : -60)
             .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false), value: slides)
             .offset(y: 14)

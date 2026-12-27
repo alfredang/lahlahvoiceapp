@@ -21,6 +21,7 @@ struct HomeView: View {
                 recent
             }
             .padding()
+            .readableWidth()
         }
         .background(Brand.sand)
         .navigationTitle("LahLah Voice")
@@ -88,7 +89,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .tint(session.isOpen ? Brand.ember : Brand.ink)
+            .tint(session.isOpen ? Brand.accent : Brand.ink)
 
             if let failure = session.lastFailure {
                 Label(failure, systemImage: "exclamationmark.triangle")
@@ -137,7 +138,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(session.state == .listening ? Brand.ember : Brand.ink)
+                .tint(session.state == .listening ? Brand.accent : Brand.ink)
 
                 if !draft.isEmpty {
                     Button(justCopied ? "Copied" : "Copy") {
@@ -254,7 +255,7 @@ struct SetupView: View {
                         }
                     }
                 }
-                row(done: modelReady, title: "Download speech recognition", detail: "A one-time download from Apple. Recognition then runs on this iPhone.") {
+                row(done: modelReady, title: "Download speech recognition", detail: "A one-time download from Apple. Recognition then runs on this device.") {
                     if let modelProgress {
                         ProgressView(value: modelProgress).frame(width: 60)
                     } else {

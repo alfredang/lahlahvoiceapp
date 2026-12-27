@@ -78,8 +78,13 @@ struct KeyboardView: View {
     private let numberRows = ["1234567890", "-/:;()$&@\"", ".,?!'"]
     private let symbolRows = ["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"]
 
-    private let keyHeight: CGFloat = 42
-    private let gap: CGFloat = 6
+    /// Full-width iPad keyboards get taller keys and wider gaps; the iPad's floating keyboard is as
+    /// narrow as an iPhone's and keeps the iPhone sizes.
+    @State private var isWide = false
+    private var keyHeight: CGFloat { isWide ? 56 : 42 }
+    private var gap: CGFloat { isWide ? 10 : 6 }
+    private var rowGap: CGFloat { isWide ? 10 : 8 }
+    private var sideKey: CGFloat { isWide ? 84 : 44 }
     private let barHeight: CGFloat = 44
 
     var body: some View {
@@ -95,6 +100,7 @@ struct KeyboardView: View {
         .padding(.top, 6)
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
+        .onGeometryChange(for: Bool.self) { $0.size.width > 600 } action: { isWide = $0 }
     }
 
     // MARK: - Voice bar
@@ -194,17 +200,17 @@ struct KeyboardView: View {
         }
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity)
-        .frame(height: keyHeight * 4 + gap * 3 + 8)
+        .frame(height: keyHeight * 4 + rowGap * 3)
     }
 
     // MARK: - Keys
 
     private var keys: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: rowGap) {
             switch model.layer {
             case .letters:
                 row(letterRows[0])
-                row(letterRows[1]).padding(.horizontal, 18)
+                row(letterRows[1]).padding(.horizontal, isWide ? 40 : 18)
                 thirdRow(letterRows[2], leading: shiftKey)
             case .numbers:
                 row(numberRows[0])
@@ -229,7 +235,7 @@ struct KeyboardView: View {
 
     private func thirdRow(_ characters: String, leading: some View) -> some View {
         HStack(spacing: gap) {
-            leading.frame(width: 44)
+            leading.frame(width: sideKey)
             Spacer(minLength: 4)
             HStack(spacing: gap) {
                 ForEach(Array(characters), id: \.self) { character in
@@ -240,7 +246,7 @@ struct KeyboardView: View {
             KeyCap(height: keyHeight, background: controlColor, repeats: true, action: model.deleteBackward) {
                 Image(systemName: "delete.left")
             }
-            .frame(width: 44)
+            .frame(width: sideKey)
             .accessibilityLabel("Delete")
         }
     }
@@ -276,13 +282,13 @@ struct KeyboardView: View {
             }) {
                 Text(model.layer == .letters ? "123" : "ABC").font(.system(size: 15))
             }
-            .frame(width: 48)
+            .frame(width: isWide ? 92 : 48)
 
             if model.showsNextKeyboard {
                 KeyCap(height: keyHeight, background: controlColor, action: model.nextKeyboard) {
                     Image(systemName: "globe")
                 }
-                .frame(width: 44)
+                .frame(width: sideKey)
                 .accessibilityLabel("Next keyboard")
             }
 
@@ -296,7 +302,7 @@ struct KeyboardView: View {
             }) {
                 Text(model.returnTitle).font(.system(size: 15))
             }
-            .frame(width: 88)
+            .frame(width: isWide ? 140 : 88)
         }
     }
 

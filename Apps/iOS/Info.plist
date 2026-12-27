@@ -38,9 +38,9 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>LahLah Voice listens while you dictate and turns your speech into text on this iPhone.</string>
+	<string>LahLah Voice listens while you dictate and turns your speech into text on this device.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>LahLah Voice recognises your speech on this iPhone to write your text.</string>
+	<string>LahLah Voice recognises your speech on this device to write your text.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>
@@ -56,6 +56,13 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>

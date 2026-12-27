@@ -29,7 +29,7 @@ struct FeedbackView: View {
                         .frame(minHeight: 160)
                 }
                 .padding(8)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Brand.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Button(action: send) {
                     Label("Send via WhatsApp", systemImage: "paperplane.fill")
                         .fontWeight(.semibold)
@@ -39,7 +39,9 @@ struct FeedbackView: View {
                 .disabled(!canSend)
             }
             .padding(22)
+            .readableWidth()
         }
+        .background(Brand.sand)
     }
 
     private func send() {
@@ -81,7 +83,7 @@ struct AboutView: View {
 
                 card {
                     Text("Your privacy").font(.headline)
-                    Text("No account, no servers, no tracking. Your voice and text stay on this iPhone.")
+                    Text("No account, no servers, no tracking. Your voice and text stay on this device.")
                         .font(.subheadline)
                     Link("Privacy policy", destination: AppLinks.privacy)
                         .font(.subheadline)
@@ -108,7 +110,9 @@ struct AboutView: View {
                 }
             }
             .padding(22)
+            .readableWidth()
         }
+        .background(Brand.sand)
     }
 
     private func card(@ViewBuilder _ content: () -> some View) -> some View {

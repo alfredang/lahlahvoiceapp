@@ -8,8 +8,8 @@ options:
 settings:
   base:
     DEVELOPMENT_TEAM: GU9WTSTX9M
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "11"
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "13"
     SWIFT_VERSION: "5.10"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 packages:
@@ -69,18 +69,23 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.productivity
-        NSMicrophoneUsageDescription: LahLah Voice listens while you dictate and turns your speech into text on this iPhone.
-        NSSpeechRecognitionUsageDescription: LahLah Voice recognises your speech on this iPhone to write your text.
+        NSMicrophoneUsageDescription: LahLah Voice listens while you dictate and turns your speech into text on this device.
+        NSSpeechRecognitionUsageDescription: LahLah Voice recognises your speech on this device to write your text.
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities: [arm64]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
         PRODUCT_NAME: NovaVoice
         PRODUCT_BUNDLE_IDENTIFIER: com.tertiaryinfotech.novavoice
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Apps/iOS/NovaVoice.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NOVA_APP"
@@ -116,13 +121,13 @@ targets:
             RequestsOpenAccess: true
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
-        NSMicrophoneUsageDescription: LahLah Voice listens while you dictate and turns your speech into text on this iPhone.
-        NSSpeechRecognitionUsageDescription: LahLah Voice recognises your speech on this iPhone to write your text.
+        NSMicrophoneUsageDescription: LahLah Voice listens while you dictate and turns your speech into text on this device.
+        NSSpeechRecognitionUsageDescription: LahLah Voice recognises your speech on this device to write your text.
     settings:
       base:
         PRODUCT_NAME: NovaVoiceKeyboard
         PRODUCT_BUNDLE_IDENTIFIER: com.tertiaryinfotech.novavoice.keyboard
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_ENTITLEMENTS: Extensions/Keyboard/Keyboard.entitlements
       configs:
         Release:
@@ -149,7 +154,7 @@ targets:
       base:
         PRODUCT_NAME: NovaVoiceWidgets
         PRODUCT_BUNDLE_IDENTIFIER: com.tertiaryinfotech.novavoice.widgets
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
       configs:
         Release:
           CODE_SIGN_STYLE: Manual

@@ -28,7 +28,7 @@ struct AlsoDetectLanguages: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Also detect")
                     if downloading.contains(identifier) {
-                        Text("Downloading, not heard yet").font(.caption).foregroundStyle(Brand.ember)
+                        Text("Downloading, not heard yet").font(.caption).foregroundStyle(Brand.accent)
                     }
                 }
                 Spacer()

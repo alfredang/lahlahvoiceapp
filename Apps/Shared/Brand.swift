@@ -12,7 +12,8 @@ enum Brand {
     static let localBadge = Color(red: 0.90, green: 0.92, blue: 0.985)
     static let localText = Color(red: 0.25, green: 0.36, blue: 0.80)
 
-    static let accent = ember
+    /// Links, icons and selected tabs: a darker ember, because the plain one is too pale to read as text.
+    static let accent = Color(red: 0.698, green: 0.29, blue: 0.094)
 }
 
 extension View {
@@ -28,12 +29,35 @@ extension View {
     /// Lets the app's paper background show behind a List or Form.
     @ViewBuilder func brandListBackground() -> some View {
         #if os(iOS)
-        scrollContentBackground(.hidden).background(Brand.sand)
+        scrollContentBackground(.hidden).readableList().background(Brand.sand)
         #else
         scrollContentBackground(.hidden)
         #endif
     }
 }
+
+#if os(iOS)
+extension View {
+    /// Keeps cards and lines a comfortable width on iPad.
+    func readableWidth(_ width: CGFloat = 700) -> some View {
+        frame(maxWidth: width).frame(maxWidth: .infinity)
+    }
+
+    /// Keeps the rows of a List or Form a comfortable width on iPad. The page still scrolls edge to edge.
+    func readableList(_ width: CGFloat = 700) -> some View { modifier(ReadableList(maxWidth: width)) }
+}
+
+private struct ReadableList: ViewModifier {
+    let maxWidth: CGFloat
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, width > maxWidth ? (width - maxWidth) / 2 : nil, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+#endif
 
 /// The logo: a microphone inside an ember ring, as on the app icon.
 struct NovaMark: View {

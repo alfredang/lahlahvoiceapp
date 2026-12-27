@@ -50,6 +50,8 @@ def report(label, result):
 
 _, versions = call("GET", f"/v1/apps/{APP}/appStoreVersions?limit=5")
 version = versions["data"][0]
+if version["attributes"]["appStoreState"] == "READY_FOR_SALE":
+    sys.exit("The latest version is already on sale. Create the next version first.")
 vid = version["id"]
 print("version", version["attributes"]["versionString"], version["attributes"]["appStoreState"])
 report("version", call("PATCH", f"/v1/appStoreVersions/{vid}", {"data": {
@@ -62,10 +64,11 @@ report("description", call("PATCH", f"/v1/appStoreVersionLocalizations/{loc}", {
     "type": "appStoreVersionLocalizations", "id": loc,
     "attributes": {"description": m["description"], "keywords": m["keywords"],
                    "promotionalText": m["promotional_text"], "supportUrl": m["support_url"],
-                   "marketingUrl": m["marketing_url"]}}}))
+                   "marketingUrl": m["marketing_url"], "whatsNew": m["whats_new"]}}}))
 
 _, infos = call("GET", f"/v1/apps/{APP}/appInfos")
-info = infos["data"][0]["id"]
+# After a release there are two: the one on sale is locked, so pick the one being prepared.
+info = next((i for i in infos["data"] if i["attributes"].get("appStoreState") != "READY_FOR_SALE"), infos["data"][0])["id"]
 report("category", call("PATCH", f"/v1/appInfos/{info}", {"data": {
     "type": "appInfos", "id": info,
     "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": m["primary_category"]}}}}}))
@@ -134,3 +137,4 @@ def upload(display_type, pattern):
 
 if "--screenshots" in sys.argv:
     upload("APP_IPHONE_67", "AppStore/screenshots/iphone-69/*.png")
+    upload("APP_IPAD_PRO_3GEN_129", "AppStore/screenshots/ipad-13/*.png")

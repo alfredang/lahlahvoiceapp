@@ -40,7 +40,7 @@ struct PersonalizeView: View {
             } header: {
                 Text("Dictation")
             } footer: {
-                Text("Applies your corrections and tidies your wording on this iPhone. Choose a keyboard style from the keyboard itself.")
+                Text("Applies your corrections and tidies your wording on this device. Choose a keyboard style from the keyboard itself.")
             }
 
             if store.settings.useAppleIntelligence {
@@ -113,7 +113,7 @@ private struct ModelSection: View {
         } header: {
             Text("Model")
         } footer: {
-            Text("The fallback is used when the primary model is unavailable, declines or changes your meaning. Both run on this iPhone, and nothing you say is sent anywhere.")
+            Text("The fallback is used when the primary model is unavailable, declines or changes your meaning. Both run on this device, and nothing you say is sent anywhere.")
         }
         .onAppear { models.refresh(for: store.settings) }
     }
@@ -134,7 +134,7 @@ private struct ModelSection: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         case .ready:
-            Label("Ready on this iPhone", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            Label("Ready on this device", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         case .failed(let message):
             VStack(alignment: .leading, spacing: 6) {
                 Label("Couldn't download: \(message)", systemImage: "exclamationmark.triangle")

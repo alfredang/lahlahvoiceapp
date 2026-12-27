@@ -194,7 +194,13 @@ struct NoteDetailView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
+            #if os(iOS)
+            .readableWidth()
+            #endif
         }
+        #if os(iOS)
+        .background(Brand.sand)
+        #endif
         .navigationTitle(note.title)
         .toolbar {
             ShareLink(item: (note.summary.map { $0 + "\n\n" } ?? "") + (note.cleaned ?? note.transcript))
