@@ -566,6 +566,14 @@ struct SettingsView: View {
     @State private var locales: [Locale] = []
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
+    /// For example "1.1.1 (15)".
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return "\(short) (\(build))"
+    }
+
     var body: some View {
         @Bindable var store = store
         Form {
@@ -651,6 +659,8 @@ struct SettingsView: View {
                     }
             }
             Section("About") {
+                LabeledContent("Version", value: Self.version)
+                    .textSelection(.enabled)
                 LabeledContent("Developer", value: "Tertiary Infotech Academy Pte Ltd")
                 if let privacy = URL(string: "https://www.tertiaryinfotech.com/privacy") {
                     Link("Privacy policy", destination: privacy)
