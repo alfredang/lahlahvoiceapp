@@ -33,15 +33,21 @@ public struct Transcript: Sendable {
 
     /// Speech in one language.
     public init(text: String, locale: Locale) {
-        self.text = text
+        self.text = Self.isSilence(text) ? "" : text
         self.locale = locale
-        parts = text.isEmpty ? [] : [Part(text: text, locale: locale)]
+        parts = self.text.isEmpty ? [] : [Part(text: text, locale: locale)]
     }
 
     init(parts: [Part]) {
-        text = parts.map(\.text).joined(separator: " ")
         locale = parts.max { $0.text.count < $1.text.count }?.locale
-        self.parts = parts.filter { !$0.text.isEmpty }
+        self.parts = parts.filter { !Self.isSilence($0.text) }
+        text = self.parts.map(\.text).joined(separator: " ")
+    }
+
+    /// A recogniser that heard only a pause can still write a lone "。". That isn't a dictation.
+    /// "?" and "!" stay, because a speaker can dictate them on their own.
+    static func isSilence(_ text: String) -> Bool {
+        text.allSatisfy { $0.isWhitespace || "。．.，,、…·;；:：".contains($0) }
     }
 }
 

@@ -49,6 +49,8 @@ The Android code (voice keyboard, Gemini Nano) lives in its own repo:
   English and Mandarin. Each dictation is written in the language you spoke, with no switching, and
   can move between Mandarin and English. In Singapore and Malaysia, Mandarin is suggested alongside
   English.
+- **Silence writes nothing:** a pause or an "um" on its own adds no text and no history entry
+  (iPhone, iPad and Android from 1.1.1; the Mac app from its next release).
 - **Optional settings:** start and stop sounds, muting speakers while dictating, a "press enter" voice
   command, and spelling names from the text box you're writing in.
 

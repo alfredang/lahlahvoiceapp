@@ -63,6 +63,45 @@ import Testing
         #expect(store.history.map(\.final) == ["你好。"])
     }
 
+    // MARK: - Nothing said
+
+    @Test(arguments: ["。", ".", " 。 ", "，", "…", "。。", ""])
+    func pausesAloneAreNotSpeech(_ text: String) {
+        let transcript = Transcript(text: text, locale: mandarin)
+        #expect(transcript.text.isEmpty)
+        #expect(transcript.parts.isEmpty)
+        #expect(Transcript(parts: [.init(text: text, locale: mandarin)]).text.isEmpty)
+    }
+
+    @Test(arguments: ["好。", "OK", "5", "?", "！", "👍"])
+    func shortDictationsStay(_ text: String) {
+        #expect(Transcript(text: text, locale: mandarin).text == text)
+    }
+
+    @Test func aPauseBetweenLanguagesIsDropped() {
+        let transcript = Transcript(parts: [
+            .init(text: "好的。", locale: mandarin), .init(text: ".", locale: english),
+            .init(text: "谢谢。", locale: mandarin),
+        ])
+        #expect(transcript.text == "好的。 谢谢。")
+        #expect(transcript.parts.map(\.text) == ["好的。", "谢谢。"])
+    }
+
+    @Test(arguments: ["。", "嗯。", "呃，嗯。"])
+    func hesitationAloneWritesNothing(_ raw: String) async {
+        let result = await DictationPipeline().process(
+            raw: raw, style: .casual, locale: mandarin, dictionary: [], snippets: [],
+            useAppleIntelligence: false)
+        #expect(result.text.isEmpty)
+    }
+
+    @Test func aSpokenQuestionMarkStays() async {
+        let result = await DictationPipeline().process(
+            raw: "Question mark", style: .casual, locale: english, dictionary: [], snippets: [],
+            useAppleIntelligence: false)
+        #expect(result.text == "?")
+    }
+
     @Test func partsJoinWithoutAGapAfterChinesePunctuation() {
         #expect(DictationPipeline.joined(["好的。", "Can you come?", "谢谢。"]) == "好的。Can you come? 谢谢。")
     }

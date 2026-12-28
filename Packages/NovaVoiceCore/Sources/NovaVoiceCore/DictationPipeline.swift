@@ -180,7 +180,7 @@ public struct DictationPipeline: Sendable {
         contextTerms: [String] = [], personalContext: String = ""
     ) async -> DictationResult {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
+        guard !Transcript.isSilence(trimmed) else {
             return DictationResult(raw: raw, text: "", usedAppleIntelligence: false)
         }
 
@@ -190,7 +190,8 @@ public struct DictationPipeline: Sendable {
         }
 
         let ruled = cleaner.clean(trimmed, locale: locale, style: style)
-        guard !ruled.isEmpty else {
+        // "嗯。" is only its full stop once the hesitation is gone.
+        guard !Transcript.isSilence(ruled) else {
             return DictationResult(raw: raw, text: "", usedAppleIntelligence: false)
         }
 
