@@ -382,6 +382,7 @@ public final class SpeechEngine: @unchecked Sendable {
         do {
             try await lane.analyzer.prepareToAnalyze(in: format)
             if !vocabulary.isEmpty {
+                // Made no difference in tests with SpeechTranscriber; `MisheardWords` does the work.
                 let context = AnalysisContext()
                 context.contextualStrings[.general] = Array(vocabulary.prefix(100))
                 try? await lane.analyzer.setContext(context)

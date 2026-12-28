@@ -126,7 +126,7 @@ public struct DictationResult: Sendable {
     public let usedAppleIntelligence: Bool
 }
 
-/// raw transcript → snippet check → rules → Apple Intelligence → dictionary fixes
+/// raw transcript → snippet check → rules → misheard words → Apple Intelligence → dictionary fixes
 public struct DictationPipeline: Sendable {
     private let cleaner = TranscriptCleaner()
     private let editor: AppleIntelligenceEditor
@@ -189,27 +189,34 @@ public struct DictationPipeline: Sendable {
             return DictationResult(raw: raw, text: expansion, usedAppleIntelligence: false)
         }
 
-        let ruled = cleaner.clean(trimmed, locale: locale, style: style)
+        let cleaned = cleaner.clean(trimmed, locale: locale, style: style)
         // "嗯。" is only its full stop once the hesitation is gone.
-        guard !Transcript.isSilence(ruled) else {
+        guard !Transcript.isSilence(cleaned) else {
             return DictationResult(raw: raw, text: "", usedAppleIntelligence: false)
         }
+        // Close misses are put right first, so the model starts from the right words.
+        let words = dictionary.map(\.term)
+        let ruled = await Self.repair(cleaned, terms: words, locale: locale)
 
         // Snippets inside a sentence become placeholders so the model can't reword them.
         let (protected, placeholders) = Self.protectSnippets(in: ruled, snippets: snippets)
         // The model gets any correction the rules could only guess at, and works it out itself.
-        let light = cleaner.clean(
+        let unclear = cleaner.clean(
             trimmed, locale: locale, style: style, leavesUnclearCorrections: true)
+        let light =
+            unclear == cleaned ? ruled : await Self.repair(unclear, terms: words, locale: locale)
         let forModel = light == ruled ? protected : Self.protectSnippets(in: light, snippets: snippets).0
 
         var finalText = protected
         var usedAI = false
-        if useAppleIntelligence, style != .verbatim || ruled != trimmed {
-            let terms = dictionary.map(\.term) + contextTerms
+        if useAppleIntelligence, style != .verbatim || cleaned != trimmed {
+            // Only the words that were said. Given the whole dictionary, the model writes in others.
+            let terms = MisheardWords.present(words + contextTerms, in: forModel)
             if let edited = await editor.edit(
                 forModel, style: style, category: category, locale: locale, dictionary: terms,
                 personalContext: personalContext),
-                placeholders.keys.allSatisfy({ edited.contains($0) })
+                placeholders.keys.allSatisfy({ edited.contains($0) }),
+                !MisheardWords.addsTerm(edited, to: forModel, terms: words + contextTerms)
             {
                 finalText = edited
                 usedAI = true
@@ -221,6 +228,13 @@ public struct DictationPipeline: Sendable {
             finalText = finalText.replacingOccurrences(of: placeholder, with: expansion)
         }
         return DictationResult(raw: raw, text: finalText, usedAppleIntelligence: usedAI)
+    }
+
+    @MainActor
+    private static func repair(_ text: String, terms: [String], locale: Locale) -> String {
+        MisheardWords.repair(
+            text, terms: terms, locale: locale, isWord: EnglishSpelling.isWord,
+            guesses: EnglishSpelling.guesses)
     }
 
     // MARK: - Snippets

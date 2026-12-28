@@ -1,11 +1,10 @@
 import Foundation
 
-/// Learns words from the user's own corrections, so they're recognised next time.
+/// Learns words from the user's own corrections, so they're spelt right next time.
 ///
 /// After a paste, the text box is read again a little later. If the user replaced a word in what
 /// was pasted ("turns and flicks" → "turns and flips"), the word they typed is returned so it can
-/// go in the dictionary. Dictionary words are given to the recogniser as vocabulary, which makes
-/// it more likely to hear them.
+/// go in the dictionary. `MisheardWords` then puts it back whenever something close to it is heard.
 ///
 /// Only the corrected word is learned, never a rule that rewrites the misheard one. A deliberate
 /// edit, such as changing Tuesday to Friday, then can't change what later dictations say.

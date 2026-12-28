@@ -484,7 +484,7 @@ final class DictationController {
     // MARK: - Learning from corrections
 
     /// Reads the text box a few times over the next minute. If the user fixed a word in what was
-    /// pasted, that word goes in the dictionary, which the recogniser is given as vocabulary.
+    /// pasted, that word goes in the dictionary, which later dictations are matched against.
     private func watchForCorrections(of pasted: String) {
         correctionCheck?.cancel()
         guard let element = FocusContext.focusedTextElement else { return }

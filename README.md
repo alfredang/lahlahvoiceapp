@@ -49,6 +49,9 @@ The Android code (voice keyboard, Gemini Nano) lives in its own repo:
   English and Mandarin. Each dictation is written in the language you spoke, with no switching, and
   can move between Mandarin and English. In Singapore and Malaysia, Mandarin is suggested alongside
   English.
+- **Your names, spelt right:** dictionary words are matched by sound and spelling, so "Bai Lebar" is
+  written "Paya Lebar". Misspelled everyday English in Mandarin speech is corrected too, and a
+  dictionary word you didn't say is never added (Mac, iPhone and iPad, from 1.1.2).
 - **Silence writes nothing:** a pause or an "um" on its own adds no text and no history entry
   (Mac, iPhone, iPad and Android, from 1.1.1).
 - **Optional settings:** start and stop sounds, muting speakers while dictating, a "press enter" voice
@@ -89,7 +92,7 @@ administrator, it doesn't detect password fields, and the installer isn't code-s
 ## How it works
 
 ```
-Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation Models → your dictionary → text
+Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → misheard words → Foundation Models → your dictionary → text
 ```
 
 - **Language** (`SpeechEngine`): Apple's recognisers can't tell which language is being spoken, so
@@ -102,6 +105,10 @@ Microphone → SpeechAnalyzer (on-device) → rule-based cleanup → Foundation 
   Test it with `swift run novavoice-eval --file a.aiff --languages en-SG,zh-CN`.
 - **Rules** (`TranscriptCleaner`) always run. They handle fillers, stutters, spoken corrections, lists
   and punctuation.
+- **Misheard words** (`MisheardWords`): Apple's recogniser ignores a list of names, so what it heard is
+  compared with your dictionary by spelling and sound afterwards ("Bai Lebar" → "Paya Lebar"). In
+  Chinese speech, misspelled everyday English is respelled too ("updit" → "update"). Doubtful words
+  are left alone. The model is only told the dictionary words that were said, so it can't add others.
 - **Apple Intelligence** (`AppleIntelligenceEditor`) then recovers intent and adjusts tone. Its output
   is rejected if it drifts from what was said, such as answering a dictated question or inventing a
   number. Any failure falls back to the rule-based text, so dictation still works.
