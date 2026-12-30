@@ -97,7 +97,7 @@ try {
   await page.screenshot({ path: path.join(shots, "4-settings.png") });
   await page.getByRole("button", { name: "About" }).click();
   await page.screenshot({ path: path.join(shots, "5-about.png") });
-  check(await page.getByText(/^Version \d/).isVisible(), "About shows the version");
+  check(await page.locator("p").filter({ hasText: /^Version \d/ }).isVisible(), "About shows the version");
 
   if (process.platform === "win32") {
     // A separate program with a text box, and the real hotkey sent through Windows.
