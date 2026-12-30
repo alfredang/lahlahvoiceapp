@@ -34,7 +34,7 @@ final class AppUpdates: NSObject, ObservableObject {
 
     var status: String {
         if controller == nil { return "Updates come with the installed app." }
-        if let ready { return "Version \(ready) is ready." }
+        if let ready { return "New version \(ready) is available. Restart to update." }
         return automatic ? "New versions are downloaded in the background." : "You are told when a new version is available."
     }
 

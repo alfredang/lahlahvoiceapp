@@ -97,7 +97,8 @@ struct MenuBarContent: View {
         Divider()
         Text(AppUpdates.versionLabel)
         if let ready = updates.ready {
-            Button("Restart to update to \(ready)") { updates.restart() }
+            Text("New version \(ready) is available.")
+            Button("Restart to update") { updates.restart() }
         } else {
             Button("Check for updates…") { updates.check() }.disabled(!updates.canCheck)
         }

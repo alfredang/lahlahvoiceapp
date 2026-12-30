@@ -14,9 +14,9 @@ describe("which version is newer", () => {
     expect(s({ status: "none" })).toBe("");
     expect(s({ status: "checking" })).toBe("Checking for updates…");
     expect(s({ status: "current" })).toBe("LahLah Voice is up to date.");
-    expect(s({ status: "available", version: "4.21.0" })).toBe("Version 4.21.0 is available.");
+    expect(s({ status: "available", version: "4.21.0" })).toBe("New version 4.21.0 is available.");
     expect(s({ status: "downloading", version: "4.21.0", percent: 41.6 })).toBe("Downloading version 4.21.0: 42%");
-    expect(s({ status: "ready", version: "4.21.0" })).toBe("Version 4.21.0 is ready.");
+    expect(s({ status: "ready", version: "4.21.0" })).toBe("New version 4.21.0 is available. Restart to update.");
     expect(s({ status: "error", error: "net::ERR_INTERNET_DISCONNECTED" })).toBe("The update could not be fetched: net::ERR_INTERNET_DISCONNECTED");
     expect(s({ status: "unsupported" })).toBe("Updates come with the installed app.");
   });
@@ -36,7 +36,7 @@ describe("the desktop app updates itself", () => {
     u.on("installed", () => installed++);
     const { app, seen, box } = make(u);
     await app.check();
-    expect(seen).toEqual(["Checking for updates…", "Downloading version 4.21.0: 0%", "Downloading version 4.21.0: 33%", "Downloading version 4.21.0: 67%", "Downloading version 4.21.0: 100%", "Version 4.21.0 is ready."]);
+    expect(seen).toEqual(["Checking for updates…", "Downloading version 4.21.0: 0%", "Downloading version 4.21.0: 33%", "Downloading version 4.21.0: 67%", "Downloading version 4.21.0: 100%", "New version 4.21.0 is available. Restart to update."]);
     expect(installed).toBe(0);
     // A later check keeps the version that is ready.
     await app.check();
@@ -55,7 +55,7 @@ describe("the desktop app updates itself", () => {
   it("only tells about it with the switch off, until the person asks", async () => {
     const { app, seen, box } = make(fakeUpdater("4.21.0"), false);
     await app.check();
-    expect(seen).toEqual(["Checking for updates…", "Version 4.21.0 is available."]);
+    expect(seen).toEqual(["Checking for updates…", "New version 4.21.0 is available."]);
     app.install();
     expect(box.quit).toBe(0);
     await app.download();

@@ -285,7 +285,7 @@ function drawUpdate() {
   const { status } = update;
   const restart = () => el("button", { className: "primary", onclick: () => void lahlah.update.install() }, "Restart to update");
   document.getElementById("version")!.replaceChildren(
-    ...(status === "ready" ? [restart()] : []), el("span", {}, `Version ${state.version} for Windows`));
+    ...(status === "ready" ? [el("span", {}, `New version ${update.version} is available.`), restart()] : []), el("span", {}, `Version ${state.version} for Windows`));
   const box = document.getElementById("update");
   if (!box) return;
   const action = status === "ready" ? restart()

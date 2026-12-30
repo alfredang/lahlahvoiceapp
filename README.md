@@ -21,6 +21,10 @@ There is also a [Windows app](#windows-app) in `windows/`, and an Android app on
 
 Website: <https://alfredang.github.io/lahlahvoiceapp/>
 
+**Updates:** From version 1.2.0, the Mac and Windows apps update themselves. A new version is put in place when you quit, or
+straight away with **Restart to update**. Your version is shown in the window and in Settings. Older versions do not have this, so
+install the newest one once by hand.
+
 The Android code (voice keyboard, Gemini Nano) lives in its own repo:
 [lahlahvoiceapp_android](https://github.com/alfredang/lahlahvoiceapp_android).
 
@@ -169,6 +173,20 @@ scripts/package_mac.sh                         # Signed, notarized dist/LahLah-V
 
 `package_mac.sh` signs with the team's Developer ID certificate, picked by its SHA-1 (`MAC_SIGN_ID` overrides
 it), and stops if Apple doesn't notarize the DMG.
+
+### Release
+
+```bash
+scripts/package_mac.sh                         # dist/LahLah-Voice-mac.dmg and dist/appcast.xml
+gh run download <run id> -R alfredang/lahlahvoiceapp -n LahLah-Voice-windows -D dist/windows   # from the green "Windows app" run of this commit
+gh release create vX.Y.Z dist/LahLah-Voice-mac.dmg dist/appcast.xml dist/windows/LahLah-Voice-windows.exe dist/windows/latest.yml --latest --title "…" --notes "…"
+```
+
+Installed apps read `appcast.xml` (Mac, [Sparkle](https://sparkle-project.org)) and `latest.yml` (Windows,
+electron-updater) from the latest release. **Always publish all four files together**, or the other computer's app
+finds no updates. Raise the Mac version **and build number** in `project.yml` and `version` in
+`windows/package.json`. The key that signs Mac updates is kept
+outside this repository, in `~/.config/tertiary/updates/` on the release Mac (one key for the Mac apps, one for LahLah Video and LahLah Drama). Never commit or print them. Without the key, installed apps refuse every later update, so keep a backup.
 
 Measure intent handling, using Apple Intelligence if it's turned on:
 
