@@ -32,5 +32,17 @@
 	<string>LahLah Voice listens while you dictate and turns your speech into text on this Mac.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/alfredang/lahlahvoiceapp/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>70EfyJABl56pMi1eUPjlqOU/7Wcm8clFJjOpQlQ4YRk=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>14400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

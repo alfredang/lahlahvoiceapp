@@ -15,6 +15,10 @@ settings:
 packages:
   NovaVoiceCore:
     path: Packages/NovaVoiceCore
+  # Keeps the Mac app up to date from the latest release (AppUpdates.swift).
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.2
 targets:
   NovaVoiceMac:
     type: application
@@ -28,8 +32,12 @@ targets:
       # Optional open models through MLX.
       - package: NovaVoiceCore
         product: NovaVoiceLocalModel
+      - package: Sparkle
     settings:
       base:
+        # The Mac app's own version. The iPhone and iPad app uses the shared one above.
+        MARKETING_VERSION: "1.2.0"
+        CURRENT_PROJECT_VERSION: "17"
         PRODUCT_NAME: "LahLah Voice"
         PRODUCT_BUNDLE_IDENTIFIER: com.tertiaryinfotech.novavoice.mac
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

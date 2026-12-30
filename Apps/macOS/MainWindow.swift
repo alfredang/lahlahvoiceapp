@@ -565,6 +565,7 @@ struct SettingsView: View {
     @Environment(DictationController.self) private var controller
     @State private var locales: [Locale] = []
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @ObservedObject private var updates = AppUpdates.shared
 
     /// For example "1.1.1 (15)".
     private static var version: String {
@@ -657,6 +658,23 @@ struct SettingsView: View {
                         }
                         launchAtLogin = SMAppService.mainApp.status == .enabled
                     }
+            }
+            Section("Updates") {
+                Toggle(isOn: $updates.automatic) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Update LahLah Voice automatically")
+                        Text(updates.status)
+                            .font(.caption)
+                            .foregroundStyle(Brand.muted)
+                    }
+                }
+                LabeledContent(AppUpdates.versionLabel) {
+                    if updates.ready != nil {
+                        Button("Restart to update") { updates.restart() }
+                    } else {
+                        Button("Check for updates") { updates.check() }.disabled(!updates.canCheck)
+                    }
+                }
             }
             Section("About") {
                 LabeledContent("Version", value: Self.version)

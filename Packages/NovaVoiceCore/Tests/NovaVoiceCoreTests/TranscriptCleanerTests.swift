@@ -137,6 +137,7 @@ import Testing
     @Test func onlyOurAgentAppsCanStartDictation() {
         #expect(RemoteControl.isAllowed("com.tertiaryinfotech.markdownapp"))
         #expect(RemoteControl.isAllowed("com.tertiaryinfotech.plannerapp"))
+        #expect(RemoteControl.isAllowed("com.tertiaryinfotech.lahlahopc"))
         #expect(RemoteControl.isAllowed("com.tertiaryinfotech.lahlahvideo"))
         #expect(!RemoteControl.isAllowed("com.apple.Terminal"))
         #expect(!RemoteControl.isAllowed(nil))

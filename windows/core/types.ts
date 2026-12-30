@@ -20,6 +20,7 @@ export interface Settings {
   style: WritingStyle;
   keepHistory: boolean;
   startWithWindows: boolean;
+  autoUpdate: boolean;
 }
 
 export type ModelId = "fast" | "accurate";
@@ -44,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   style: "natural",
   keepHistory: true,
   startWithWindows: false,
+  autoUpdate: true,
 };
 
 export interface AppState {

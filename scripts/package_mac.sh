@@ -19,6 +19,12 @@ xcodebuild -project NovaVoice.xcodeproj -scheme NovaVoiceMac -configuration Rele
 
 APP="build/ddr/Build/Products/Release/LahLah Voice.app"
 # Notarization needs a secure timestamp and no debug entitlements on every signed item.
+# Sparkle's own programs first, from the inside out: notarization refuses anything not signed by us.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+for part in XPCServices/Downloader.xpc XPCServices/Installer.xpc Autoupdate Updater.app; do
+  codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$ID" "$SPARKLE/Versions/B/$part"
+done
+codesign --force --options runtime --timestamp --sign "$ID" "$SPARKLE"
 codesign --force --options runtime --timestamp --entitlements Apps/macOS/NovaVoice.entitlements --sign "$ID" "$APP"
 codesign --verify --deep --strict "$APP"
 
@@ -32,3 +38,7 @@ codesign --force --sign "$ID" --timestamp "$DMG"
 xcrun notarytool submit "$DMG" "${KEY[@]}" --wait
 xcrun stapler staple "$DMG"
 spctl -a -vv -t open --context context:primary-signature "$DMG"
+
+# What installed apps read to update themselves. It belongs on the same release as the DMG, tagged v<version>, and
+# the DMG must not change after this: the signature is of this exact file.
+scripts/make_appcast.sh "LahLah Voice" lahlahvoiceapp "$APP" "$DMG"

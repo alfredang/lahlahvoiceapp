@@ -17,6 +17,7 @@ struct NovaVoiceMacApp: App {
         #if DEBUG
         MacSnapshots.runIfRequested(store: store, controller: controller)
         #endif
+        AppUpdates.shared.start()
     }
 
     var body: some Scene {
@@ -31,6 +32,9 @@ struct NovaVoiceMacApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1040, height: 700)
+        .commands {
+            CommandGroup(after: .appInfo) { UpdateCommands() }
+        }
 
         MenuBarExtra {
             MenuBarContent()
@@ -74,6 +78,7 @@ struct MenuBarContent: View {
     @Environment(NovaStore.self) private var store
     @Environment(DictationController.self) private var controller
     @Environment(\.openWindow) private var openWindow
+    @ObservedObject private var updates = AppUpdates.shared
 
     var body: some View {
         Text(controller.statusLine)
@@ -88,6 +93,13 @@ struct MenuBarContent: View {
         Button("Open LahLah Voice") {
             NSApp.activate()
             openWindow(id: "main")
+        }
+        Divider()
+        Text(AppUpdates.versionLabel)
+        if let ready = updates.ready {
+            Button("Restart to update to \(ready)") { updates.restart() }
+        } else {
+            Button("Check for updates…") { updates.check() }.disabled(!updates.canCheck)
         }
         Divider()
         Button("Quit LahLah Voice") { NSApp.terminate(nil) }

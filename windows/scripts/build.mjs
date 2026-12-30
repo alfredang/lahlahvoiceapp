@@ -22,7 +22,9 @@ await build({
   // The plain processor build of the speech engine: smaller, and the same on every PC.
   alias: { "onnxruntime-web/webgpu": "onnxruntime-web/wasm" },
 });
-await build({ ...common, platform: "node", target: "node22", format: "esm", external: ["electron"], entryPoints: [at("electron/main.ts")], outfile: at("app-dist/main.mjs") });
+// electron-updater still calls require(); an ESM file gets one made for it.
+const banner = { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' };
+await build({ ...common, banner, platform: "node", target: "node22", format: "esm", external: ["electron"], entryPoints: [at("electron/main.ts")], outfile: at("app-dist/main.mjs") });
 await build({ ...common, platform: "node", target: "node22", format: "cjs", external: ["electron"], entryPoints: [at("electron/preload.ts")], outfile: at("app-dist/preload.cjs") });
 
 for (const f of ["index.html", "hud.html", "styles.css", "hud.css", "recorder.worklet.js"]) fs.copyFileSync(at("src", f), at("dist", f));

@@ -12,6 +12,7 @@ import { BrowserWindow, ClipboardItem, Menu, Tray, app, clipboard, globalShortcu
 import type { AppState, DictionaryEntry, HudState, Settings } from "../core/types";
 import { foregroundWindow, isKeyDown, isWindows, keyCode, loadNative, maskAltTap, pressPaste, processOf } from "./native";
 import { Store } from "./store";
+import { createUpdates } from "./updates";
 
 const NAME = "LahLah Voice";
 const HOLD_MS = 350; // longer than this counts as holding the key to talk
@@ -36,6 +37,10 @@ let hud: BrowserWindow;
 let tray: Tray | null = null;
 let quitting = false;
 let hotkeyProblem: string | null = null;
+const { updates, info: updateInfo } = createUpdates({
+  auto: () => store.data.settings.autoUpdate,
+  changed: (info) => { if (win && !win.isDestroyed()) win.webContents.send("update", info); },
+});
 
 type Phase = "idle" | "listening" | "writing";
 let phase: Phase = "idle";
@@ -263,8 +268,13 @@ function registerIpc() {
     if (next.startWithWindows !== old.startWithWindows && isWindows && !testing) {
       app.setLoginItemSettings({ openAtLogin: next.startWithWindows, args: ["--hidden"] });
     }
+    if (next.autoUpdate !== old.autoUpdate) updates.autoChanged();
     return state();
   });
+  handle("update:state", () => updateInfo());
+  handle("update:check", () => updates.check().then(updateInfo));
+  handle("update:download", () => updates.download().then(updateInfo));
+  handle("update:install", () => updates.install());
   handle("dictionary", (entries: DictionaryEntry[]) => {
     store.data.dictionary = entries.map((e) => ({ term: String(e.term), soundsLike: e.soundsLike.map(String) }));
     store.save();
@@ -316,6 +326,7 @@ else {
     Menu.setApplicationMenu(isWindows ? null : Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }]));
     createWindows();
     registerHotkeys();
+    updates.start();
 
     tray = new Tray(nativeImage.createFromPath(path.join(here, "icon.png")).resize({ width: 16, height: 16 }));
     tray.setToolTip(NAME);

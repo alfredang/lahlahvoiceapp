@@ -5,6 +5,7 @@ body { display: grid; grid-template-columns: 210px 1fr; background: var(--sand);
 nav { padding: 20px 12px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 0 8px 18px; }
 nav button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: 9px; font-weight: 600; }
+#version { margin-top: auto; padding: 0 12px; display: grid; gap: 8px; justify-items: start; color: var(--muted); font-size: 12px; }
 nav button:hover { background: rgb(0 0 0 / 0.05); }
 nav button[aria-current="page"] { background: rgb(232 116 59 / 0.16); }
 main { overflow: auto; padding: 32px 36px; }

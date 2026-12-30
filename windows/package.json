@@ -1,7 +1,7 @@
 {
   "name": "lahlah-voice",
   "productName": "LahLah Voice",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "LahLah Voice for Windows: speak in any app and get finished text. Speech recognition runs on your PC.",
@@ -38,7 +38,7 @@
       "app-dist/*.node"
     ],
     "npmRebuild": false,
-    "publish": null,
+    "publish": [{ "provider": "github", "owner": "alfredang", "repo": "lahlahvoiceapp", "releaseType": "release" }],
     "win": {
       "icon": "resources/icon.ico",
       "target": [
@@ -70,6 +70,7 @@
     "@types/node": "^26.6.12",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "6.8.11",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",

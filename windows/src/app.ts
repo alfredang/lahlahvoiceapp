@@ -1,6 +1,7 @@
 // The main window: the interface, plus the microphone and speech worker that every dictation uses.
 import type { Api } from "../electron/preload";
 import { finish, peakLevel, stripSoundNotes } from "../core/pipeline";
+import { DOWNLOAD_PAGE, updateText, type UpdateInfo } from "../core/appUpdate";
 import { LANGUAGES, MODELS, type AppState, type ModelId, type Settings } from "../core/types";
 import { Recorder } from "./recorder";
 import type { FromWorker, ToWorker } from "./speech.worker";
@@ -10,6 +11,7 @@ const page = document.getElementById("page")!;
 const SILENCE = 0.006;
 
 let state: AppState;
+let update: UpdateInfo;
 let current = "home";
 let recording = false;
 let speech: { model: ModelId; status: "loading" | "ready" | "failed"; loaded: number; total: number; message?: string };
@@ -255,7 +257,7 @@ function hotkeyButton(setting: "hotkey" | "pasteLastHotkey") {
 
 function settings(): Child[] {
   const s = state.settings;
-  const check = (key: "keepHistory" | "startWithWindows") =>
+  const check = (key: "keepHistory" | "startWithWindows" | "autoUpdate") =>
     el("input", { type: "checkbox", checked: s[key], onchange: (e: Event) => void save({ [key]: (e.target as HTMLInputElement).checked }) });
   return [
     el("h1", {}, "Settings"),
@@ -272,8 +274,29 @@ function settings(): Child[] {
     el("div", { className: "card" }, el("h2", {}, "General"),
       field("Keep recent dictations", "Saved on this PC only.", check("keepHistory")),
       field("Start with Windows", "Ready in the notification area when you sign in.", check("startWithWindows"))),
+    el("div", { className: "card" }, el("h2", {}, "Updates"),
+      field("Update LahLah Voice automatically", "A newer version is downloaded in the background and installed when you quit, or at once with Restart to update.", check("autoUpdate")),
+      el("div", { id: "update", className: "field row" })),
   ];
 }
+
+/** The version under the menu, and Settings › Updates. Drawn on its own, so a download never disturbs what someone is doing. */
+function drawUpdate() {
+  const { status } = update;
+  const restart = () => el("button", { className: "primary", onclick: () => void lahlah.update.install() }, "Restart to update");
+  document.getElementById("version")!.replaceChildren(
+    ...(status === "ready" ? [restart()] : []), el("span", {}, `Version ${state.version} for Windows`));
+  const box = document.getElementById("update");
+  if (!box) return;
+  const action = status === "ready" ? restart()
+    : status === "available" ? el("button", { className: "primary", onclick: () => void lahlah.update.download() }, "Download and install")
+    : status === "unsupported" ? null
+    : el("button", { className: "plain", disabled: status === "checking" || status === "downloading", onclick: () => void lahlah.update.check() }, "Check for updates");
+  const words = el("div", { role: "status" }, updateText(update) || `Version ${state.version}`,
+    status === "error" ? el("div", {}, el("a", { href: DOWNLOAD_PAGE, target: "_blank", rel: "noopener" }, "Open the download page")) : null);
+  box.replaceChildren(words, ...(action ? [action] : []));
+}
+lahlah.update.onChange((info) => { update = info; if (state) drawUpdate(); });
 
 function about(): Child[] {
   const link = (text: string, href: string) => el("p", {}, el("a", { href, target: "_blank", rel: "noopener" }, text));
@@ -300,6 +323,7 @@ function draw() {
   });
   setRecording(recording);
   drawSpeech();
+  drawUpdate();
 }
 
 document.querySelector("nav")!.addEventListener("click", (event) => {
@@ -310,5 +334,6 @@ document.querySelector("nav")!.addEventListener("click", (event) => {
 });
 
 state = await lahlah.state();
+update = await lahlah.update.state();
 loadModel(state.settings.model);
 draw();
