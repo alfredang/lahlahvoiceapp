@@ -38,7 +38,7 @@
       "app-dist/*.node"
     ],
     "npmRebuild": false,
-    "publish": [{ "provider": "github", "owner": "alfredang", "repo": "lahlahvoiceapp", "releaseType": "release" }],
+    "publish": [{ "provider": "github", "owner": "alfredang", "repo": "LahLahVoice", "releaseType": "release" }],
     "win": {
       "icon": "resources/icon.ico",
       "target": [

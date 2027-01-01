@@ -41,4 +41,4 @@ spctl -a -vv -t open --context context:primary-signature "$DMG"
 
 # What installed apps read to update themselves. It belongs on the same release as the DMG, tagged v<version>, and
 # the DMG must not change after this: the signature is of this exact file.
-scripts/make_appcast.sh "LahLah Voice" lahlahvoiceapp "$APP" "$DMG"
+scripts/make_appcast.sh "LahLah Voice" LahLahVoice "$APP" "$DMG"
