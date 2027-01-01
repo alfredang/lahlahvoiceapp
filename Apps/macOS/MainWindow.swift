@@ -43,6 +43,7 @@ struct MainWindow: View {
     }
 
     @State var selection: Section = .dictation
+    @ObservedObject private var updates = AppUpdates.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -75,11 +76,26 @@ struct MainWindow: View {
             Spacer()
             item(.hotkeys)
             item(.settings)
+            versionFooter
         }
         .padding(.top, 46)
         .padding(.horizontal, 10)
         .padding(.bottom, 14)
         .frame(width: 236)
+    }
+
+    /// The version, always at the bottom left, as in every LahLah app. A downloaded update is offered above it.
+    private var versionFooter: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let ready = updates.ready {
+                Text("New version \(ready) is available.").foregroundStyle(Brand.ink)
+                Button("Restart to update") { updates.restart() }.buttonStyle(.link)
+            }
+            Text(AppUpdates.versionLabel).monospacedDigit().foregroundStyle(Brand.muted)
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
     }
 
     private func item(_ section: Section) -> some View {

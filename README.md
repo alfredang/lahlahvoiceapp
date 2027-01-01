@@ -24,7 +24,7 @@ Website: <https://alfredang.github.io/LahLahVoice/>
 [![Latest version](https://img.shields.io/github/v/release/alfredang/LahLahVoice?label=latest%20version&color=e8743b)](https://github.com/alfredang/LahLahVoice/releases/latest)
 
 **Updates:** From version 1.2.0, the Mac and Windows apps update themselves. A new version is put in place when you quit, or
-straight away with **Restart to update**. Your version is shown in the window and in Settings. Older versions do not have this, so
+straight away with **Restart to update**. Your version is at the bottom left of the window and in Settings. Older versions do not have this, so
 install the newest one once by hand.
 
 The Android code (voice keyboard, Gemini Nano) lives in its own repo:
