@@ -55,7 +55,7 @@ export function updateText(s: UpdateState): string {
 }
 
 /** Where people download the app by hand. */
-export const DOWNLOAD_PAGE = "https://github.com/alfredang/lahlahvoiceapp/releases/latest";
+export const DOWNLOAD_PAGE = "https://github.com/alfredang/LahLahVoice/releases/latest";
 
 /** What the window shows: where the update stands, and the switch. */
 export interface UpdateInfo extends UpdateState {

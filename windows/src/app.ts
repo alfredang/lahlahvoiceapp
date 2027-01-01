@@ -309,7 +309,7 @@ function about(): Child[] {
       el("p", {}, "No account, no servers, no tracking. Your voice and text stay on this PC. The speech model is downloaded once from Hugging Face."),
       link("Privacy policy", "https://www.tertiaryinfotech.com/privacy"), link("Terms of service", "https://www.tertiaryinfotech.com/terms")),
     el("div", { className: "card" }, el("h2", {}, "Developer"), el("p", {}, "Tertiary Infotech Academy Pte Ltd"),
-      link("tertiaryinfotech.com", "https://www.tertiaryinfotech.com"), link("Support", "https://alfredang.github.io/lahlahvoiceapp/support.html")),
+      link("tertiaryinfotech.com", "https://www.tertiaryinfotech.com"), link("Support", "https://alfredang.github.io/LahLahVoice/support.html")),
   ];
 }
 

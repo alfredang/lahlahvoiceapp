@@ -7,7 +7,7 @@
   "description": "LahLah Voice for Windows: speak in any app and get finished text. Speech recognition runs on your PC.",
   "author": "Tertiary Infotech Academy Pte Ltd",
   "license": "UNLICENSED",
-  "homepage": "https://alfredang.github.io/lahlahvoiceapp/",
+  "homepage": "https://alfredang.github.io/LahLahVoice/",
   "main": "app-dist/main.mjs",
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

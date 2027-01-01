@@ -14,19 +14,19 @@ with an optional open model (Qwen3.5 through MLX) as the primary model or the fa
 | Edit by voice | Option+2 on selected text | Not available |
 | Models | Apple Intelligence, Qwen3.5 2B, 4B or 9B; primary + fallback | Apple Intelligence, Qwen3.5 2B; primary + fallback |
 | Style | Automatic per app category | Chosen on the keyboard |
-| Distribution | DMG on the [releases page](https://github.com/alfredang/lahlahvoiceapp/releases/latest) | [App Store](https://apps.apple.com/app/id6831292594) |
+| Distribution | DMG on the [releases page](https://github.com/alfredang/LahLahVoice/releases/latest) | [App Store](https://apps.apple.com/app/id6831292594) |
 
 There is also a [Windows app](#windows-app) in `windows/`, and an Android app on
 [Google Play](https://play.google.com/store/apps/details?id=sg.com.tertiarycourses.lahlahvoice).
 
-Website: <https://alfredang.github.io/lahlahvoiceapp/>
+Website: <https://alfredang.github.io/LahLahVoice/>
 
 **Updates:** From version 1.2.0, the Mac and Windows apps update themselves. A new version is put in place when you quit, or
 straight away with **Restart to update**. Your version is shown in the window and in Settings. Older versions do not have this, so
 install the newest one once by hand.
 
 The Android code (voice keyboard, Gemini Nano) lives in its own repo:
-[lahlahvoiceapp_android](https://github.com/alfredang/lahlahvoiceapp_android).
+[LahLahVoiceAndroid](https://github.com/alfredang/LahLahVoiceAndroid).
 
 ## Mac features
 
@@ -178,7 +178,7 @@ it), and stops if Apple doesn't notarize the DMG.
 
 ```bash
 scripts/package_mac.sh                         # dist/LahLah-Voice-mac.dmg and dist/appcast.xml
-gh run download <run id> -R alfredang/lahlahvoiceapp -n LahLah-Voice-windows -D dist/windows   # from the green "Windows app" run of this commit
+gh run download <run id> -R alfredang/LahLahVoice -n LahLah-Voice-windows -D dist/windows   # from the green "Windows app" run of this commit
 gh release create vX.Y.Z dist/LahLah-Voice-mac.dmg dist/appcast.xml dist/windows/LahLah-Voice-windows.exe dist/windows/latest.yml --latest --title "…" --notes "…"
 ```
 
